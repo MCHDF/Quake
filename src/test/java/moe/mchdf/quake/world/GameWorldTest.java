@@ -28,14 +28,20 @@ class GameWorldTest {
         World world = mock(World.class);
         when(world.getUID()).thenReturn(id);
         when(world.getName()).thenReturn("arena");
+        org.bukkit.WorldBorder border = mock(org.bukkit.WorldBorder.class);
+        when(world.getWorldBorder()).thenReturn(border);
+        when(world.getSpawnLocation()).thenReturn(new Location(world, 0, 65, 0));
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getWorld("arena")).thenReturn(world);
-            GameWorld worlds = new GameWorld(mock(JavaPlugin.class), repository);
+            GameWorld worlds = new GameWorld(plugin(), repository);
             assertTrue(worlds.readyWorlds().isEmpty());
             assertThrows(IllegalArgumentException.class, () -> worlds.setStatus("arena", GameWorldStatus.READY));
             worlds.setSpawn("arena", "RED", new Location(world, 1, 65, 2, 90, 20));
             assertThrows(IllegalArgumentException.class, () -> worlds.setStatus("arena", GameWorldStatus.READY));
-            worlds.setSpawn("arena", "BLUE", new Location(world, -1, 66, -2, -90, 0));
+            worlds.setSpawn("arena", "BLUE", new Location(world, 5, 66, -6, -90, 0));
+            // 두 팀 스폰의 한가운데를 중심으로 기본 반지름 50(지름 100)의 경계
+            verify(border).setCenter(3.0, -2.0);
+            verify(border, atLeastOnce()).setSize(100.0);
             worlds.setStatus("arena", GameWorldStatus.READY);
             assertEquals(7, worlds.readyWorlds().getFirst().rotationOrder());
             assertEquals(new Location(world, 1, 65, 2, 90, 20), worlds.teamSpawn("arena", "RED"));
@@ -53,7 +59,7 @@ class GameWorldTest {
         when(repository.findAll()).thenReturn(List.of(info));
         when(repository.findSpawns()).thenReturn(Map.of());
         try (var bukkit = mockStatic(Bukkit.class)) {
-            GameWorld worlds = new GameWorld(mock(JavaPlugin.class), repository);
+            GameWorld worlds = new GameWorld(plugin(), repository);
             assertTrue(worlds.readyWorlds().isEmpty());
             worlds.setStatus("arena", GameWorldStatus.MAINTENANCE);
             World other = mock(World.class);
@@ -77,7 +83,7 @@ class GameWorldTest {
 
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getWorld("arena")).thenReturn(world);
-            var worlds = new GameWorld(mock(JavaPlugin.class), repository);
+            var worlds = new GameWorld(plugin(), repository);
             assertThrows(IllegalStateException.class, () -> worlds.delete(world));
             assertThrows(IllegalStateException.class, () -> worlds.setStatus("arena", GameWorldStatus.READY));
             bukkit.verify(() -> Bukkit.unloadWorld(world, true), never());
@@ -102,7 +108,7 @@ class GameWorldTest {
             bukkit.when(Bukkit::getUnsafe).thenReturn(mock(org.bukkit.UnsafeValues.class));
             bukkit.when(() -> Bukkit.unloadWorld(world, true)).thenReturn(true);
             bukkit.when(() -> Bukkit.createWorld(any(org.bukkit.WorldCreator.class))).thenReturn(world);
-            var worlds = new GameWorld(mock(JavaPlugin.class), repository);
+            var worlds = new GameWorld(plugin(), repository);
 
             assertSame(failure, assertThrows(IllegalStateException.class, () -> worlds.delete(world)));
             assertEquals(0, failure.getSuppressed().length, () -> java.util.Arrays.toString(failure.getSuppressed()));
@@ -111,4 +117,21 @@ class GameWorldTest {
         }
     }
 
+
+    /** config.yml이 비어 있는 플러그인 (월드 보더 반지름은 기본값) */
+    private static JavaPlugin plugin() {
+        JavaPlugin plugin = mock(JavaPlugin.class);
+        when(plugin.getConfig()).thenReturn(new org.bukkit.configuration.file.YamlConfiguration());
+        return plugin;
+    }
+
+    @Test
+    void borderIsCenteredBetweenTeamSpawnsOrFallsBackToWorldSpawn() {
+        var spawns = java.util.Map.of(
+                "RED", new TeamSpawn(-30, 64, 10, 0, 0),
+                "BLUE", new TeamSpawn(30, 64, -10, 0, 0));
+        assertArrayEquals(new double[] {0, 0}, GameWorld.borderCenter(spawns, 5, 5));
+        assertArrayEquals(new double[] {5, 7},
+                GameWorld.borderCenter(java.util.Map.of("RED", new TeamSpawn(1, 1, 1, 0, 0)), 5, 7));
+    }
 }

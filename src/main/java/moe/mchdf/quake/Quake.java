@@ -6,6 +6,7 @@ import moe.mchdf.quake.command.SettingsCommand;
 import moe.mchdf.quake.database.DatabaseManager;
 import moe.mchdf.quake.database.GameWorldRepository;
 import moe.mchdf.quake.game.GameSession;
+import moe.mchdf.quake.listener.CombatRules;
 import moe.mchdf.quake.listener.PlayerListener;
 import moe.mchdf.quake.menu.GameChatNotifier;
 import moe.mchdf.quake.menu.LobbyItems;
@@ -54,8 +55,10 @@ public final class Quake extends JavaPlugin {
                 new PlayerSettingsRepository(database), getLogger());
         getServer().getPluginManager().registerEvents(playerSettings, this);
         getServer().getOnlinePlayers().forEach(playerSettings::load);
+        getConfig().addDefault(GameWorld.BORDER_RADIUS_KEY, GameWorld.DEFAULT_BORDER_RADIUS);
         gameWorld = new GameWorld(this, new GameWorldRepository(database));
         getServer().getPluginManager().registerEvents(new GameWorldListener(gameWorld), this);
+        getServer().getPluginManager().registerEvents(new CombatRules(), this);
         gameWorld.loadAll();
         LobbyWorldManager lobby = gameWorld.lobby();
         MenuBook book = new MenuBook();

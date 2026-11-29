@@ -187,6 +187,7 @@ public final class QuakeCommand implements TabExecutor {
         try {
             if (args.length == 3 && args[2].equalsIgnoreCase("clear")) {
                 gameWorld.lobby().clearLobbyWorld();
+                gameWorld.refreshBorders();
                 player.sendMessage(Component.text("로비 설정을 초기화했습니다. 기본 오버월드 스폰을 사용합니다.",
                         NamedTextColor.GREEN));
                 return true;
@@ -256,6 +257,7 @@ public final class QuakeCommand implements TabExecutor {
         var previousPlayers = previousSpawn == null ? List.<Player>of()
                 : List.copyOf(previousSpawn.getWorld().getPlayers());
         lobby.setLobbyWorld(location, player.getUniqueId());
+        gameWorld.refreshBorders();
 
         int failed = 0;
         for (Player previousPlayer : previousPlayers) {

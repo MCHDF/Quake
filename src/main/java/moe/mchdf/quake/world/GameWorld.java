@@ -29,6 +29,10 @@ public final class GameWorld {
     private final Map<String, Map<String, TeamSpawn>> spawns;
     private final Map<String, GameWorldInfo> gameWorlds = new HashMap<>();
 
+    /** config.yml: 게임 월드 경계(월드 보더) 반지름. 바꾸면 서버를 다시 켤 때 모든 게임 월드에 적용된다. */
+    public static final String BORDER_RADIUS_KEY = "world-border-radius";
+    public static final int DEFAULT_BORDER_RADIUS = 50;
+
     public GameWorld(JavaPlugin plugin, GameWorldRepository repository) {
         this.plugin = plugin;
         this.repository = repository;
@@ -64,7 +68,9 @@ public final class GameWorld {
                     gameWorlds.put(name, info.withWorldUuid(world.getUID()));
                 } else if (!info.worldUuid().equals(world.getUID())) {
                     plugin.getLogger().warning("등록된 UUID와 다른 월드입니다. 게임 월드에서 제외합니다: " + name);
+                    continue;
                 }
+                applyBorder(world);
             } catch (IOException | RuntimeException exception) {
                 plugin.getLogger().log(java.util.logging.Level.SEVERE,
                         "게임 월드를 불러오지 못했습니다: " + name, exception);
@@ -102,6 +108,7 @@ public final class GameWorld {
             world.setGameRule(org.bukkit.GameRule.DO_MOB_SPAWNING, false);
             world.setTime(6000);
             world.setSpawnLocation(0, 65, 0);
+            applyBorder(world);
             world.save(true);
             GameWorldInfo info = new GameWorldInfo(world.getName(), world.getUID(), world.getName(),
                     GameWorldStatus.MAINTENANCE, Instant.now(), createdBy);
@@ -231,6 +238,45 @@ public final class GameWorld {
                 .toList();
     }
 
+    /**
+     * 게임 월드에 경계(월드 보더)를 둔다. 맵 제작 규정으로 공허에 빠지는 곳은 없게 하지만, 만일을 위해 맵 밖으로
+     * 멀리 나가지 못하게 막는다. 가운데는 두 팀 스폰의 한가운데(스폰이 없으면 월드 스폰)이고, 반지름은
+     * config.yml의 {@value #BORDER_RADIUS_KEY}(기본 {@value #DEFAULT_BORDER_RADIUS}칸)이다.
+     */
+    void applyBorder(World world) {
+        if (lobby.isConfiguredWorld(world)) {
+            // 게임 월드를 로비로 쓰는 동안에는 로비 이용자가 경계 밖에 놓이지 않도록 경계를 두지 않는다.
+            world.getWorldBorder().reset();
+            return;
+        }
+        int radius = Math.max(1, plugin.getConfig().getInt(BORDER_RADIUS_KEY, DEFAULT_BORDER_RADIUS));
+        double[] center = borderCenter(spawns.getOrDefault(world.getName(), Map.of()),
+                world.getSpawnLocation().getX(), world.getSpawnLocation().getZ());
+        var border = world.getWorldBorder();
+        border.setCenter(center[0], center[1]);
+        border.setSize(radius * 2.0D);
+    }
+
+    /** 로비 지정이 바뀌었을 때 불러와 있는 모든 게임 월드의 경계를 다시 맞춘다. */
+    public void refreshBorders() {
+        for (String name : gameWorlds.keySet()) {
+            World world = Bukkit.getWorld(name);
+            if (world != null && isGameWorld(world)) {
+                applyBorder(world);
+            }
+        }
+    }
+
+    /** 두 팀 스폰이 모두 있으면 그 한가운데, 아니면 주어진 기본 위치 (x, z) */
+    static double[] borderCenter(Map<String, TeamSpawn> teamSpawns, double fallbackX, double fallbackZ) {
+        TeamSpawn red = teamSpawns.get("RED");
+        TeamSpawn blue = teamSpawns.get("BLUE");
+        if (red == null || blue == null) {
+            return new double[] {fallbackX, fallbackZ};
+        }
+        return new double[] {(red.x() + blue.x()) / 2.0D, (red.z() + blue.z()) / 2.0D};
+    }
+
     private boolean hasSpawns(String name) {
         Map<String, TeamSpawn> points = spawns.getOrDefault(name, Map.of());
         return points.containsKey("RED") && points.containsKey("BLUE");
@@ -266,6 +312,7 @@ public final class GameWorld {
                 location.getYaw(), location.getPitch());
         repository.setSpawn(name, team, spawn);
         spawns.computeIfAbsent(name, ignored -> new HashMap<>()).put(team, spawn);
+        applyBorder(location.getWorld());
     }
 
     public Location teamSpawn(String name, String team) {
