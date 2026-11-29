@@ -16,6 +16,7 @@ import moe.mchdf.quake.menu.WorldDeleteMenu;
 import moe.mchdf.quake.menu.WorldTeleportMenu;
 import moe.mchdf.quake.mod.ModHandshake;
 import moe.mchdf.quake.mod.ModHitMarker;
+import moe.mchdf.quake.mod.ModKillFeed;
 import moe.mchdf.quake.mod.ModPlayerSettings;
 import moe.mchdf.quake.mod.ModSettingsScreen;
 import moe.mchdf.quake.mod.ModSidebar;
@@ -66,7 +67,6 @@ public final class Quake extends JavaPlugin {
         QuakeSounds sounds = new QuakeSounds(this, playerSettings::get);
         game.addListener(new CountdownSound(sounds));
         playerSettings.addChangeListener(new SoundPreview(sounds));
-        game.addListener(new GameChatNotifier());
         modHandshake = new ModHandshake(this);
         modHandshake.register();
         modSidebar = new ModSidebar(this, modHandshake);
@@ -74,6 +74,10 @@ public final class Quake extends JavaPlugin {
         ModHitMarker modHitMarker = new ModHitMarker(this, modHandshake);
         modHitMarker.register();
         game.addListener(modHitMarker);
+        ModKillFeed modKillFeed = new ModKillFeed(this, modHandshake);
+        modKillFeed.register();
+        game.addListener(modKillFeed);
+        game.addListener(new GameChatNotifier(modKillFeed::receives));
         ModSettingsScreen modSettingsScreen = new ModSettingsScreen(this, modHandshake);
         modSettingsScreen.register();
         new ModPlayerSettings(this, modHandshake, playerSettings).register();

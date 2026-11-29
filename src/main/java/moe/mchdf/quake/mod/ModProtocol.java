@@ -6,7 +6,7 @@ package moe.mchdf.quake.mod;
  */
 public final class ModProtocol {
     /** 패킷 형식이 바뀌면 모드와 함께 올립니다. */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
 
     /** 핸드셰이크 채널. 클라 → 서버: int 모드 버전 / 서버 → 클라: int 서버 버전, boolean 수락 여부. */
     public static final String HANDSHAKE_CHANNEL = "quake:handshake";
@@ -28,6 +28,9 @@ public final class ModProtocol {
      * 형식은 {@link ModPlayerSettings}를 봅니다. 값은 서버 DB에 저장하고 모드는 보여 주고 바꾸기만 합니다.
      */
     public static final String PLAYER_SETTINGS_CHANNEL = "quake:player_settings";
+
+    /** 처치 채널. 서버 → 클라(게임 참가자): 쏜 사람과 맞은 사람의 UUID·이름·팀 색. 형식은 {@link ModKillFeed#encode}를 봅니다. */
+    public static final String KILL_CHANNEL = "quake:kill";
 
     private ModProtocol() {
     }
