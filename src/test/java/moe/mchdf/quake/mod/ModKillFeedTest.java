@@ -68,7 +68,7 @@ class ModKillFeedTest {
     }
 
     @Test
-    void encodesBothPlayersWithUuidNameAndColor() throws Exception {
+    void encodesBothPlayersAndHitZone() throws Exception {
         UUID shooter = new UUID(1, 2);
         UUID target = new UUID(3, 4);
         var expected = new ByteArrayOutputStream();
@@ -81,9 +81,10 @@ class ModKillFeedTest {
             out.writeLong(4);
             ModSidebar.writeString(out, "Bob");
             out.writeInt(0xFF5555FF);
+            out.writeByte(ModHitMarker.ZONE_HEAD);
         }
         assertArrayEquals(expected.toByteArray(),
-                ModKillFeed.encode(shooter, "Alice", 0xFFFF5555, target, "Bob", 0xFF5555FF));
+                ModKillFeed.encode(shooter, "Alice", 0xFFFF5555, target, "Bob", 0xFF5555FF, HitZone.HEAD));
     }
 
     @Test

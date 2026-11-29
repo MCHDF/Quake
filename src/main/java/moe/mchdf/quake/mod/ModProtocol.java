@@ -29,7 +29,7 @@ public final class ModProtocol {
      */
     public static final String PLAYER_SETTINGS_CHANNEL = "quake:player_settings";
 
-    /** 처치 채널. 서버 → 클라(게임 참가자): 쏜 사람과 맞은 사람의 UUID·이름·팀 색. 형식은 {@link ModKillFeed#encode}를 봅니다. */
+    /** 처치 채널. 서버 → 클라(게임 참가자): 쏜 사람과 맞은 사람의 UUID·이름·팀 색, 맞은 부위. 형식은 {@link ModKillFeed#encode}를 봅니다. */
     public static final String KILL_CHANNEL = "quake:kill";
 
     private ModProtocol() {
