@@ -253,10 +253,13 @@ public final class GameSession {
             }
             return true;
         }
-        // Any participant leaving resets the countdown; it restarts if the minimum is still met.
+        // 카운트다운 중에 나가도 최소 인원이 남아 있으면 카운트다운을 이어 간다(누가 참여·취소를 반복해 시작을
+        // 막지 못하게). 인원이 부족해질 때만 취소하고 대기로 돌아간다.
         if (state == GameState.COUNTDOWN) {
-            timer.cancel();
-            beginWaiting();
+            if (participants.size() < currentWorld.minPlayers()) {
+                timer.cancel();
+                beginWaiting();
+            }
         } else {
             showPlayerCount();
         }

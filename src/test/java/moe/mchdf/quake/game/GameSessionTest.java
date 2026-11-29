@@ -372,7 +372,7 @@ class GameSessionTest {
     }
 
     @Test
-    void leaveDuringCountdownRestartsCountdownWhenMinimumIsStillMet() {
+    void leaveDuringCountdownKeepsCountdownWhenMinimumIsStillMet() {
         Player first = player();
         Player second = player();
         Player third = player();
@@ -383,7 +383,8 @@ class GameSessionTest {
         disconnect(third);
         assertEquals(GameState.COUNTDOWN, game.getState());
         assertEquals(1, tasks.stream().filter(task -> !task.cancelled).count());
-        tickSeconds(29);
+        // 처음부터 다시 세지 않고 남은 시간(20초)만큼만 더 기다린다.
+        tickSeconds(19);
         assertEquals(GameState.COUNTDOWN, game.getState());
         tickSeconds(1);
         assertTrue(game.isRunning());
