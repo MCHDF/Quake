@@ -1,6 +1,7 @@
 package moe.mchdf.quake.menu;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 import moe.mchdf.quake.game.GameEvent;
 import moe.mchdf.quake.game.GameListener;
 import moe.mchdf.quake.game.GameTeams;
@@ -12,6 +13,12 @@ import org.bukkit.entity.Player;
 
 /** 게임 이벤트를 받아 채팅 안내 메시지를 보낸다. */
 public final class GameChatNotifier implements GameListener {
+    private final Predicate<Player> usesKillFeed;
+
+    /** @param usesKillFeed 처치를 채팅 대신 모드 킬로그로 받는 플레이어인지. 이 플레이어에게는 처치 채팅을 보내지 않는다. */
+    public GameChatNotifier(Predicate<Player> usesKillFeed) {
+        this.usesKillFeed = usesKillFeed;
+    }
 
     @Override
     public void onGameEvent(GameEvent event) {
@@ -22,7 +29,7 @@ public final class GameChatNotifier implements GameListener {
                 Component message = pointMessage(e);
                 for (UUID id : e.recipients()) {
                     Player player = Bukkit.getPlayer(id);
-                    if (player != null) {
+                    if (player != null && !usesKillFeed.test(player)) {
                         player.sendMessage(message);
                     }
                 }
