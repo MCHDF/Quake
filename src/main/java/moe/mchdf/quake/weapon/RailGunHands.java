@@ -42,11 +42,7 @@ public final class RailGunHands implements Listener {
     public void equip(Player player) {
         PlayerInventory inventory = player.getInventory();
         RailGunItem.removeFromInventory(player);
-        for (int i = 0; i < inventory.getSize(); i++) {
-            if (HandPlaceholder.is(inventory.getItem(i))) {
-                inventory.clear(i);
-            }
-        }
+        HandPlaceholder.removeFromInventory(player);
         if (settings.apply(player).hand() == RailGunHand.LEFT) {
             inventory.setItem(SLOT, HandPlaceholder.create());
             inventory.setItemInOffHand(RailGunItem.create());

@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import moe.mchdf.quake.scoreboard.PlayerBoards;
+import moe.mchdf.quake.item.HandPlaceholder;
 import moe.mchdf.quake.item.RailGunItem;
 import moe.mchdf.quake.menu.LobbyItems;
 import org.bukkit.Bukkit;
@@ -416,6 +417,7 @@ public final class GameSession {
                 doubleJump.disable(player);
                 restoreWalkSpeed(player);
                 RailGunItem.removeFromInventory(player);
+                HandPlaceholder.removeFromInventory(player);
                 publish(new GameEvent.PlayerHidden(player));
                 lobbyItems.give(player);
             }

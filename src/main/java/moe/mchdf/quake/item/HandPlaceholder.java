@@ -3,6 +3,7 @@ package moe.mchdf.quake.item;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -34,5 +35,15 @@ public final class HandPlaceholder {
 
     public static boolean is(ItemStack item) {
         return QuakeItems.is(item, QuakeItems.HAND_PLACEHOLDER);
+    }
+
+    /** 인벤토리(보조 손 포함)에서 자리 채움 아이템을 모두 치운다. */
+    public static void removeFromInventory(Player player) {
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getSize(); i++) {
+            if (is(inventory.getItem(i))) {
+                inventory.clear(i);
+            }
+        }
     }
 }
