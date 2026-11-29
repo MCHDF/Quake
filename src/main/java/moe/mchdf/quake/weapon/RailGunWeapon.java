@@ -8,6 +8,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import moe.mchdf.quake.item.RailGunItem;
 import moe.mchdf.quake.mod.ModHitMarker;
 import moe.mchdf.quake.sound.QuakeSounds;
+import java.util.function.Predicate;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -16,6 +17,7 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.MainHand;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Transformation;
@@ -60,12 +62,16 @@ public final class RailGunWeapon {
     private final GameTeams gameTeams;
     private final ModHitMarker hitMarker;
     private final QuakeSounds sounds;
+    private final Predicate<Player> railGunOnLeft;
 
-    public RailGunWeapon(JavaPlugin plugin, GameTeams gameTeams, ModHitMarker hitMarker, QuakeSounds sounds) {
+    /** @param railGunOnLeft 게임 레일건이 화면 왼쪽에 보이는 플레이어인지 (손 설정). 빔이 그쪽에서 나간다. */
+    public RailGunWeapon(JavaPlugin plugin, GameTeams gameTeams, ModHitMarker hitMarker, QuakeSounds sounds,
+                         Predicate<Player> railGunOnLeft) {
         this.plugin = plugin;
         this.gameTeams = gameTeams;
         this.hitMarker = hitMarker;
         this.sounds = sounds;
+        this.railGunOnLeft = railGunOnLeft;
     }
 
     /** 미니게임용 레일건: 적을 맞히면 득점한다. */
@@ -116,7 +122,9 @@ public final class RailGunWeapon {
         Vector end = result != null
                 ? result.getHitPosition()
                 : eye.toVector().add(direction.clone().multiply(RANGE));
-        drawBeam(world, muzzle(eye, direction), end, style);
+        // 테스트 레일건은 늘 주 손에 들므로 마인크래프트 옵션의 주 손 쪽에서 나간다.
+        boolean left = scoring ? railGunOnLeft.test(shooter) : shooter.getMainHand() == MainHand.LEFT;
+        drawBeam(world, muzzle(eye, direction, left), end, style);
         sounds.launch(shooter);
 
         if (result == null || result.getHitBlock() != null) {
@@ -157,7 +165,8 @@ public final class RailGunWeapon {
         sounds.impact(impact);
     }
 
-    private static Vector muzzle(Location eye, Vector direction) {
+    /** 총구 위치. {@code left}이면 눈에서 왼쪽으로, 아니면 오른쪽으로 비켜 레일건이 보이는 쪽에서 나가게 한다. */
+    private static Vector muzzle(Location eye, Vector direction, boolean left) {
         Vector forward = direction.clone().normalize();
         Vector right = forward.clone().crossProduct(new Vector(0, 1, 0));
         if (right.lengthSquared() < 1.0E-6) {
@@ -168,7 +177,7 @@ public final class RailGunWeapon {
         Vector up = right.clone().crossProduct(forward);
         return eye.toVector()
                 .add(forward.multiply(MUZZLE_FORWARD))
-                .add(right.multiply(MUZZLE_RIGHT))
+                .add(right.multiply(left ? -MUZZLE_RIGHT : MUZZLE_RIGHT))
                 .subtract(up.multiply(MUZZLE_DOWN));
     }
 

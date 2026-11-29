@@ -14,14 +14,17 @@ import java.util.Optional;
  * @param sidebar 사이드바 표시. 끄면 바닐라 사이드바와 모드 패널을 모두 숨긴다.
  * @param autoRejoin 게임이 끝나면 다음 게임에 자동으로 다시 참여
  * @param sounds 효과음 종류별 음량. 모든 종류가 들어 있다.
+ * @param hand 게임 중 레일건을 쥘 손
  */
-public record PlayerSettings(boolean sidebar, boolean autoRejoin, Map<SoundType, SoundLevel> sounds) {
+public record PlayerSettings(boolean sidebar, boolean autoRejoin, Map<SoundType, SoundLevel> sounds,
+                             RailGunHand hand) {
     /** 기본 음량은 원래 소리 그대로인 크게 */
     public static final SoundLevel DEFAULT_SOUND = SoundLevel.HIGH;
     public static final PlayerSettings DEFAULTS = new PlayerSettings(true, true);
 
     static final String SIDEBAR = "sidebar";
     static final String AUTO_REJOIN = "auto_rejoin";
+    static final String HAND = "hand";
 
     public PlayerSettings {
         EnumMap<SoundType, SoundLevel> filled = new EnumMap<>(SoundType.class);
@@ -29,11 +32,12 @@ public record PlayerSettings(boolean sidebar, boolean autoRejoin, Map<SoundType,
             filled.put(type, sounds.getOrDefault(type, DEFAULT_SOUND));
         }
         sounds = Map.copyOf(filled);
+        hand = hand == null ? RailGunHand.RIGHT : hand;
     }
 
-    /** 효과음은 모두 기본 음량 */
+    /** 효과음은 모두 기본 음량, 레일건은 오른손 */
     public PlayerSettings(boolean sidebar, boolean autoRejoin) {
-        this(sidebar, autoRejoin, Map.of());
+        this(sidebar, autoRejoin, Map.of(), RailGunHand.RIGHT);
     }
 
     public SoundLevel sound(SoundType type) {
@@ -41,17 +45,21 @@ public record PlayerSettings(boolean sidebar, boolean autoRejoin, Map<SoundType,
     }
 
     public PlayerSettings withSidebar(boolean value) {
-        return new PlayerSettings(value, autoRejoin, sounds);
+        return new PlayerSettings(value, autoRejoin, sounds, hand);
     }
 
     public PlayerSettings withAutoRejoin(boolean value) {
-        return new PlayerSettings(sidebar, value, sounds);
+        return new PlayerSettings(sidebar, value, sounds, hand);
     }
 
     public PlayerSettings withSound(SoundType type, SoundLevel level) {
         EnumMap<SoundType, SoundLevel> changed = new EnumMap<>(sounds);
         changed.put(type, level);
-        return new PlayerSettings(sidebar, autoRejoin, changed);
+        return new PlayerSettings(sidebar, autoRejoin, changed, hand);
+    }
+
+    public PlayerSettings withHand(RailGunHand value) {
+        return new PlayerSettings(sidebar, autoRejoin, sounds, value);
     }
 
     /**
@@ -76,6 +84,7 @@ public record PlayerSettings(boolean sidebar, boolean autoRejoin, Map<SoundType,
         for (SoundType type : SoundType.values()) {
             values.put(type.key(), sound(type).id());
         }
+        values.put(HAND, hand.id());
         return values;
     }
 
@@ -87,7 +96,8 @@ public record PlayerSettings(boolean sidebar, boolean autoRejoin, Map<SoundType,
         return new PlayerSettings(
                 bool(values.get(SIDEBAR), DEFAULTS.sidebar),
                 bool(values.get(AUTO_REJOIN), DEFAULTS.autoRejoin),
-                sounds);
+                sounds,
+                RailGunHand.fromId(values.get(HAND)).orElse(RailGunHand.RIGHT));
     }
 
     private static boolean bool(String value, boolean fallback) {

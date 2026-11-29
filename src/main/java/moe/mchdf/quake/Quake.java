@@ -31,6 +31,7 @@ import moe.mchdf.quake.world.GameWorld;
 import moe.mchdf.quake.world.GameWorldListener;
 import moe.mchdf.quake.world.LobbyArrival;
 import moe.mchdf.quake.world.LobbyWorldManager;
+import moe.mchdf.quake.weapon.RailGunHands;
 import moe.mchdf.quake.weapon.RailGunListener;
 import moe.mchdf.quake.weapon.RailGunWeapon;
 import net.kyori.adventure.text.Component;
@@ -100,7 +101,12 @@ public final class Quake extends JavaPlugin {
         command.setTabCompleter(executor);
         Objects.requireNonNull(getCommand("settings"), "settings command is missing from plugin.yml")
                 .setExecutor(new SettingsCommand(settingsMenu));
-        RailGunWeapon railGunWeapon = new RailGunWeapon(this, game.getGameTeams(), modHitMarker, sounds);
+        RailGunHands railGunHands = new RailGunHands(game::isPlaying, playerSettings::get);
+        game.setRailGunEquipper(railGunHands::equip);
+        playerSettings.addChangeListener(railGunHands::onSettingsChanged);
+        getServer().getPluginManager().registerEvents(railGunHands, this);
+        RailGunWeapon railGunWeapon = new RailGunWeapon(this, game.getGameTeams(), modHitMarker, sounds,
+                railGunHands::railGunOnLeft);
         getServer().getPluginManager().registerEvents(new PlayerListener(book, menu, settingsMenu, game, lobbyArrival), this);
         getServer().getPluginManager().registerEvents(settingsMenu, this);
         getServer().getPluginManager().registerEvents(worldDeleteMenu, this);

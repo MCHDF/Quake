@@ -7,6 +7,7 @@ import moe.mchdf.quake.item.RailGunItem;
 import moe.mchdf.quake.mod.ModSettingsScreen;
 import moe.mchdf.quake.settings.PlayerSettings;
 import moe.mchdf.quake.settings.PlayerSettingsService;
+import moe.mchdf.quake.settings.RailGunHand;
 import moe.mchdf.quake.settings.SoundLevel;
 import moe.mchdf.quake.settings.SoundType;
 import net.kyori.adventure.text.Component;
@@ -36,9 +37,10 @@ import org.bukkit.inventory.ItemStack;
  */
 public final class SettingsMenu implements Listener {
     static final int ROWS = 3;
-    static final int SIDEBAR_SLOT = 11;
-    static final int SOUND_SLOT = 13;
-    static final int AUTO_REJOIN_SLOT = 15;
+    static final int SIDEBAR_SLOT = 10;
+    static final int SOUND_SLOT = 12;
+    static final int AUTO_REJOIN_SLOT = 14;
+    static final int HAND_SLOT = 16;
     static final int BACK_SLOT = (ROWS - 1) * 9;
     static final int CLOSE_SLOT = ROWS * 9 - 1;
 
@@ -95,6 +97,7 @@ public final class SettingsMenu implements Listener {
                         Component.text("클릭하여 열기", NamedTextColor.YELLOW))));
                 inventory.setItem(AUTO_REJOIN_SLOT, toggle(Material.REPEATER, "자동 다시 참여", current.autoRejoin(),
                         "게임이 끝나면 다음 게임에 자동으로 참여합니다."));
+                inventory.setItem(HAND_SLOT, hand(current.hand()));
             }
             case SOUND -> {
                 SOUND_SLOTS.forEach((slot, type) -> inventory.setItem(slot, sound(type, current.sound(type))));
@@ -124,6 +127,7 @@ public final class SettingsMenu implements Listener {
                     case SIDEBAR_SLOT -> settings.update(player, current -> current.withSidebar(!current.sidebar()));
                     case AUTO_REJOIN_SLOT ->
                             settings.update(player, current -> current.withAutoRejoin(!current.autoRejoin()));
+                    case HAND_SLOT -> settings.update(player, current -> current.withHand(current.hand().other()));
                     case SOUND_SLOT -> {
                         click(player);
                         openVanilla(player, Page.SOUND);
@@ -175,6 +179,15 @@ public final class SettingsMenu implements Listener {
                 Component.text("클릭하여 " + (on ? "끄기" : "켜기"), NamedTextColor.YELLOW)));
         item.editMeta(meta -> meta.setEnchantmentGlintOverride(on));
         return item;
+    }
+
+    private static ItemStack hand(RailGunHand hand) {
+        return item(RailGunItem.MATERIAL, "레일건 손", NamedTextColor.GREEN, List.of(
+                Component.text("게임 중 레일건을 쥘 손입니다.", NamedTextColor.GRAY),
+                Component.text("게임 중에는 F로 손을 바꿀 수 없습니다.", NamedTextColor.GRAY),
+                Component.empty(),
+                Component.text("현재: ", NamedTextColor.GRAY).append(Component.text(hand.label(), NamedTextColor.GREEN)),
+                Component.text("클릭하여 " + hand.other().label() + "으로 바꾸기", NamedTextColor.YELLOW)));
     }
 
     private static ItemStack sound(SoundType type, SoundLevel level) {

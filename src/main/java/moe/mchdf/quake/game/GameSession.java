@@ -12,6 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import moe.mchdf.quake.scoreboard.PlayerBoards;
 import moe.mchdf.quake.item.RailGunItem;
@@ -42,6 +43,10 @@ public final class GameSession {
     private final GameSettings settings;
     private GameState state = GameState.WAITING;
     private Predicate<Player> autoRejoin = player -> true;
+    private Consumer<Player> equipRailGun = player -> {
+        RailGunItem.removeFromInventory(player);
+        player.getInventory().addItem(RailGunItem.create());
+    };
 
     public GameSession(JavaPlugin plugin, LobbyItems lobbyItems, GameWorld worlds, LobbyArrival lobbyArrival,
                        PlayerBoards boards) {
@@ -58,6 +63,11 @@ public final class GameSession {
     /** 게임이 끝났을 때 다음 게임에 자동으로 다시 참여시킬 플레이어인지 (개인 설정). 기본은 모두 참여 */
     public void setAutoRejoin(Predicate<Player> autoRejoin) {
         this.autoRejoin = autoRejoin;
+    }
+
+    /** 게임이 시작될 때 참가자에게 레일건을 쥐여 주는 방법 (개인 설정의 손). 기본은 인벤토리에 넣기 */
+    public void setRailGunEquipper(Consumer<Player> equipRailGun) {
+        this.equipRailGun = equipRailGun;
     }
 
     /** 게임 이벤트 구독자 등록 (채팅 알림, 모드 패킷 전송 등) */
@@ -312,8 +322,7 @@ public final class GameSession {
             if (player != null) {
                 player.closeInventory();
                 lobbyItems.remove(player);
-                RailGunItem.removeFromInventory(player);
-                player.getInventory().addItem(RailGunItem.create());
+                equipRailGun.accept(player);
                 doubleJump.enable(player);
                 float walkSpeed = player.getWalkSpeed();
                 previousWalkSpeeds.put(playerId, walkSpeed);
