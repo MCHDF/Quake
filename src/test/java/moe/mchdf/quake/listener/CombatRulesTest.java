@@ -89,4 +89,23 @@ class CombatRulesTest {
         method.setAccessible(true);
         assertEquals(shooter, method.invoke(null, arrow));
     }
+
+    @Test
+    void breakingVehiclesAndBlocksIsBlockedExceptInCreative() {
+        var boat = mock(org.bukkit.entity.Boat.class);
+        var punch = new org.bukkit.event.vehicle.VehicleDamageEvent(boat, mock(org.bukkit.damage.DamageSource.class), player(GameMode.ADVENTURE), 1.0);
+        var creativePunch = new org.bukkit.event.vehicle.VehicleDamageEvent(boat, mock(org.bukkit.damage.DamageSource.class), player(GameMode.CREATIVE), 1.0);
+        var breakBlock = new org.bukkit.event.block.BlockBreakEvent(mock(Block.class), player(GameMode.SURVIVAL));
+        var creativeBreak = new org.bukkit.event.block.BlockBreakEvent(mock(Block.class), player(GameMode.CREATIVE));
+
+        rules.onVehicleDamage(punch);
+        rules.onVehicleDamage(creativePunch);
+        rules.onBlockBreak(breakBlock);
+        rules.onBlockBreak(creativeBreak);
+
+        assertTrue(punch.isCancelled());
+        assertFalse(creativePunch.isCancelled());
+        assertTrue(breakBlock.isCancelled());
+        assertFalse(creativeBreak.isCancelled());
+    }
 }

@@ -10,12 +10,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.vehicle.VehicleDamageEvent;
+import org.bukkit.event.vehicle.VehicleDestroyEvent;
 
 /**
  * 서버 전체(로비·게임 월드)의 전투 규칙. 이 게임에서 승패는 레일건 명중으로만 정해지고 체력·허기는 쓰지 않는다.
@@ -25,7 +29,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
  *       크리에이티브 플레이어가 때려도 마찬가지다.</li>
  *   <li>허기가 줄지 않는다.</li>
  *   <li>Quake 아이템(레일건, 메뉴 책, 설정 아이템 등)을 쓰는 게 아니면 블록·엔티티와의 상호작용(맨손 클릭, 공격,
- *       액자·그림 부수기)을 막는다. 맵을 꾸미는 관리자를 위해 크리에이티브 모드만 예외로 둔다.
+ *       액자·그림·보트·광산 수레 부수기)을 막는다. 블록을 부수거나 놓는 것은 무엇을 들었든 막는다.
+ *       맵을 꾸미는 관리자를 위해 크리에이티브 모드만 예외로 둔다.
  *       밟아서 작동하는 압력판 같은 동작(PHYSICAL)은 막지 않는다.</li>
  * </ul>
  */
@@ -50,6 +55,38 @@ public final class CombatRules implements Listener {
     public void onHangingBreak(HangingBreakByEntityEvent event) {
         Player remover = event.getRemover() == null ? null : attacker(event.getRemover());
         if (remover != null && !isCreative(remover)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** 보트·광산 수레는 일반 엔티티 피해 이벤트가 아니라 차량 이벤트로 부서진다. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVehicleDamage(VehicleDamageEvent event) {
+        Player attacker = event.getAttacker() == null ? null : attacker(event.getAttacker());
+        if (attacker != null && !isCreative(attacker)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVehicleDestroy(VehicleDestroyEvent event) {
+        Player attacker = event.getAttacker() == null ? null : attacker(event.getAttacker());
+        if (attacker != null && !isCreative(attacker)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Quake 아이템을 들고 있어도 블록은 부술 수 없다(서바이벌로 바뀐 플레이어 대비). */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (!isCreative(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (!isCreative(event.getPlayer())) {
             event.setCancelled(true);
         }
     }

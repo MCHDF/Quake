@@ -244,12 +244,27 @@ public final class GameWorld {
      * config.yml의 {@value #BORDER_RADIUS_KEY}(기본 {@value #DEFAULT_BORDER_RADIUS}칸)이다.
      */
     void applyBorder(World world) {
+        if (lobby.isConfiguredWorld(world)) {
+            // 게임 월드를 로비로 쓰는 동안에는 로비 이용자가 경계 밖에 놓이지 않도록 경계를 두지 않는다.
+            world.getWorldBorder().reset();
+            return;
+        }
         int radius = Math.max(1, plugin.getConfig().getInt(BORDER_RADIUS_KEY, DEFAULT_BORDER_RADIUS));
         double[] center = borderCenter(spawns.getOrDefault(world.getName(), Map.of()),
                 world.getSpawnLocation().getX(), world.getSpawnLocation().getZ());
         var border = world.getWorldBorder();
         border.setCenter(center[0], center[1]);
         border.setSize(radius * 2.0D);
+    }
+
+    /** 로비 지정이 바뀌었을 때 불러와 있는 모든 게임 월드의 경계를 다시 맞춘다. */
+    public void refreshBorders() {
+        for (String name : gameWorlds.keySet()) {
+            World world = Bukkit.getWorld(name);
+            if (world != null && isGameWorld(world)) {
+                applyBorder(world);
+            }
+        }
     }
 
     /** 두 팀 스폰이 모두 있으면 그 한가운데, 아니면 주어진 기본 위치 (x, z) */
