@@ -44,4 +44,14 @@ class PlayerSettingsTest {
         assertEquals(SoundLevel.HIGH, SoundLevel.OFF.previous());
         assertEquals(SoundLevel.MEDIUM, SoundLevel.LOW.next());
     }
+
+    @Test
+    void handDefaultsToRightAndRoundTrips() {
+        assertEquals(RailGunHand.RIGHT, PlayerSettings.DEFAULTS.hand());
+        PlayerSettings left = PlayerSettings.DEFAULTS.withHand(RailGunHand.LEFT);
+        assertEquals(left, PlayerSettings.fromValues(left.values()));
+        assertEquals(RailGunHand.LEFT, PlayerSettings.DEFAULTS.with("hand", "left").orElseThrow().hand());
+        assertTrue(PlayerSettings.DEFAULTS.with("hand", "both").isEmpty());
+        assertEquals(RailGunHand.RIGHT, PlayerSettings.fromValues(Map.of("hand", "both")).hand());
+    }
 }

@@ -60,10 +60,10 @@ class ModPlayerSettingsTest {
     void encodesEveryItemAsNameValuePairs() throws Exception {
         var expected = new ByteArrayOutputStream();
         try (var out = new DataOutputStream(expected)) {
-            out.writeByte(7);
+            out.writeByte(8);
             for (String text : new String[] {"sidebar", "false", "auto_rejoin", "true",
                     "sound.hit", "off", "sound.kill", "high", "sound.own_shot", "high",
-                    "sound.other_shot", "high", "sound.countdown", "high"}) {
+                    "sound.other_shot", "high", "sound.countdown", "high", "hand", "right"}) {
                 ModSidebar.writeString(out, text);
             }
         }
