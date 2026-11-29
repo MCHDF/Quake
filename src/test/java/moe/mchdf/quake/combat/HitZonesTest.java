@@ -19,12 +19,14 @@ class HitZonesTest {
     @Test
     void standingPlayerHitAtHeadHeightIsHeadshot() {
         assertEquals(HitZone.HEAD, HitZones.of(Pose.STANDING, STANDING_EYE, FEET + 1.75D));
-        assertEquals(HitZone.HEAD, HitZones.of(Pose.STANDING, STANDING_EYE, FEET + 1.51D));
+        // 턱(머리 스킨 아래 끝 1.41) 부근도 헤드샷
+        assertEquals(HitZone.HEAD, HitZones.of(Pose.STANDING, STANDING_EYE, FEET + 1.41D));
     }
 
     @Test
     void standingPlayerHitBelowHeadIsBody() {
-        assertEquals(HitZone.BODY, HitZones.of(Pose.STANDING, STANDING_EYE, FEET + 1.49D));
+        // 어깨 윗선(1.406) 아래는 몸통
+        assertEquals(HitZone.BODY, HitZones.of(Pose.STANDING, STANDING_EYE, FEET + 1.39D));
         assertEquals(HitZone.BODY, HitZones.of(Pose.STANDING, STANDING_EYE, FEET + 0.2D));
     }
 
@@ -37,7 +39,9 @@ class HitZonesTest {
     @Test
     void sneakingPlayerUsesLowerHead() {
         assertEquals(HitZone.HEAD, HitZones.of(Pose.SNEAKING, SNEAKING_EYE, FEET + 1.3D));
-        assertEquals(HitZone.BODY, HitZones.of(Pose.SNEAKING, SNEAKING_EYE, FEET + 1.1D));
+        // 웅크린 머리 스킨 아래 끝(약 1.04) 부근도 헤드샷
+        assertEquals(HitZone.HEAD, HitZones.of(Pose.SNEAKING, SNEAKING_EYE, FEET + 1.06D));
+        assertEquals(HitZone.BODY, HitZones.of(Pose.SNEAKING, SNEAKING_EYE, FEET + 1.0D));
     }
 
     @Test
