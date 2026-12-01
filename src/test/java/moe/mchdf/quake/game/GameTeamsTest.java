@@ -100,6 +100,8 @@ class GameTeamsTest {
 
         assertEquals(2, teams.getKills(shooter));
         assertEquals(0, teams.getKills(target));
+        assertEquals(0, teams.getDeaths(shooter));
+        assertEquals(2, teams.getDeaths(target));
         assertEquals(2, teams.getTeamScore("RED"));
         assertEquals(0, teams.getTeamScore("BLUE"));
         // 처치 수는 모든 참가자의 개인 스코어보드 탭 목록에 똑같이 표시된다.
@@ -109,6 +111,7 @@ class GameTeamsTest {
 
         teams.clear();
         assertEquals(0, teams.getKills(shooter));
+        assertEquals(0, teams.getDeaths(target));
         assertNull(teams.getTeamOf(shooter));
     }
 
