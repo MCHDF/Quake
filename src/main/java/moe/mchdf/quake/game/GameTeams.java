@@ -32,6 +32,8 @@ public final class GameTeams {
     private final Map<String, Integer> teamScores = new HashMap<>();
     // 처치 수는 플러그인이 직접 보관하고, 스코어보드 objective는 탭 목록 표시용으로만 쓴다.
     private final Map<UUID, Integer> kills = new HashMap<>();
+    // 처치당한 수. 게임 중에만 보관하고 아직 화면에 표시하거나 DB에 저장하지 않는다.
+    private final Map<UUID, Integer> deaths = new HashMap<>();
     private boolean active;
     private int targetScore = 5;
     private Runnable targetReachedListener;
@@ -62,6 +64,7 @@ public final class GameTeams {
             Player player = players.get(i);
             playerTeams.put(player.getUniqueId(), i % 2 == 0 ? "RED" : "BLUE");
             kills.put(player.getUniqueId(), 0);
+            deaths.put(player.getUniqueId(), 0);
         }
         teamScores.put("RED", 0);
         teamScores.put("BLUE", 0);
@@ -124,6 +127,7 @@ public final class GameTeams {
         int newScore = teamScores.getOrDefault(team, 0) + 1;
         teamScores.put(team, newScore);
         int shooterKills = kills.merge(shooter.getUniqueId(), 1, Integer::sum);
+        deaths.merge(target.getUniqueId(), 1, Integer::sum);
         for (Scoreboard board : participantBoards()) {
             Objective objective = board.getObjective(KILLS_OBJECTIVE);
             if (objective != null) {
@@ -144,6 +148,11 @@ public final class GameTeams {
     /** 이번 게임에서 이 플레이어가 맞힌(처치한) 횟수 */
     public int getKills(Player player) {
         return player == null ? 0 : kills.getOrDefault(player.getUniqueId(), 0);
+    }
+
+    /** 이번 게임에서 이 플레이어가 맞은(처치당한) 횟수 */
+    public int getDeaths(Player player) {
+        return player == null ? 0 : deaths.getOrDefault(player.getUniqueId(), 0);
     }
 
     int getTeamScore(String teamName) {
@@ -257,6 +266,7 @@ public final class GameTeams {
         playerTeams.clear();
         teamScores.clear();
         kills.clear();
+        deaths.clear();
         active = false;
         pointScoredListener = null;
         targetReachedListener = null;
