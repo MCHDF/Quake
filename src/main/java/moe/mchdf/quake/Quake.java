@@ -109,12 +109,13 @@ public final class Quake extends JavaPlugin {
         playerSettings.addChangeListener(railGunHands::onSettingsChanged);
         getServer().getPluginManager().registerEvents(railGunHands, this);
         RailGunWeapon railGunWeapon = new RailGunWeapon(this, game.getGameTeams(), modHitMarker, sounds,
-                railGunHands::railGunOnLeft);
+                railGunHands::railGunOnLeft, game::canBeKilled);
         getServer().getPluginManager().registerEvents(new PlayerListener(book, menu, settingsMenu, game, lobbyArrival), this);
         getServer().getPluginManager().registerEvents(settingsMenu, this);
         getServer().getPluginManager().registerEvents(worldDeleteMenu, this);
         getServer().getPluginManager().registerEvents(worldTeleportMenu, this);
         getServer().getPluginManager().registerEvents(game.getDoubleJump(), this);
+        getServer().getPluginManager().registerEvents(game.getKillCam(), this);
         getServer().getPluginManager().registerEvents(new RailGunListener(railGunWeapon), this);
         getServer().getOnlinePlayers().forEach(lobbyItems::give);
         // Plugin startup logic

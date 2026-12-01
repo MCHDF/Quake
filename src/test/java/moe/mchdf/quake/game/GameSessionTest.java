@@ -44,6 +44,7 @@ class GameSessionTest {
     private final List<ScheduledTask> tasks = new ArrayList<>();
     private MockedStatic<Bukkit> bukkit;
     private MockedConstruction<GameTeams> teams;
+    private MockedConstruction<KillCam> killCams;
     private GameSession game;
     private LobbyItems lobbyItems;
     private GameWorld worlds;
@@ -56,6 +57,7 @@ class GameSessionTest {
         bukkit = mockStatic(Bukkit.class);
         teams = mockConstruction(GameTeams.class, (mock, context) ->
                 when(mock.getTeamOf(any(Player.class))).thenReturn("RED"));
+        killCams = mockConstruction(KillCam.class);
         railGun = mockStatic(RailGunItem.class);
         railGun.when(RailGunItem::create).thenReturn(mock(ItemStack.class));
         worlds = mock(GameWorld.class);
@@ -84,6 +86,7 @@ class GameSessionTest {
     void tearDown() {
         railGun.close();
         teams.close();
+        killCams.close();
         bukkit.close();
     }
 
@@ -539,6 +542,8 @@ class GameSessionTest {
         when(gameTeams.getTeamScore("RED")).thenReturn(3);
         when(gameTeams.getTeamScore("BLUE")).thenReturn(2);
         pointScored.getValue().accept(new GameEvent.PointScored(first, "RED", second, "BLUE", HitZone.BODY, List.of()));
+        KillCam killCam = killCams.constructed().getFirst();
+        verify(killCam).start(second, first);
         var plainText = PlainTextComponentSerializer.plainText();
         assertEquals("RED 3  |  BLUE 2  |  목표 5점  |  00:03",
                 plainText.serialize(bar.getValue().name()));
@@ -551,6 +556,8 @@ class GameSessionTest {
         assertTrue(game.contains(second));
         verifyLobbyArrival(first);
         verifyLobbyArrival(second);
+        // 게임이 끝나면 킬캠 중인 사람이 로비로 가기 전에 관전 모드에서 풀려야 한다.
+        verify(killCam).cancelAll();
         verify(next, never()).teleport(lobbySpawn);
         assertTrue(game.contains(next));
         assertTrue(game.contains(other));

@@ -40,6 +40,7 @@ public final class GameSession {
     private final GameTeams gameTeams;
     private final List<GameListener> listeners = new ArrayList<>();
     private final DoubleJump doubleJump = new DoubleJump();
+    private final KillCam killCam;
     private final GameTimer timer;
     private final GameSettings settings;
     private GameState state = GameState.WAITING;
@@ -56,6 +57,7 @@ public final class GameSession {
         this.worlds = worlds;
         this.lobbyItems = lobbyItems;
         timer = new GameTimer(plugin);
+        killCam = new KillCam(plugin, this::respawn);
         settings = new GameSettings(plugin);
         listeners.add(new GameDisplay());
         rotateWorld();
@@ -243,6 +245,7 @@ public final class GameSession {
         if (!participants.remove(player.getUniqueId())) {
             return false;
         }
+        killCam.cancel(player);
         doubleJump.disable(player);
         restoreWalkSpeed(player);
         publish(new GameEvent.PlayerHidden(player));
@@ -340,6 +343,8 @@ public final class GameSession {
         gameTeams.setPointScoredListener(event -> {
             publish(event);
             updateScoreDisplay.run();
+            // 마지막 득점으로 게임이 끝나면 finishGame이 곧바로 킬캠을 모두 거둔다.
+            killCam.start(event.target(), event.shooter());
         });
         timer.start(duration, remaining -> {
             gameRemaining = remaining;
@@ -358,6 +363,7 @@ public final class GameSession {
 
     private void finishGame(boolean cancelled) {
         timer.cancel();
+        killCam.cancelAll();
         int redScore = gameTeams.getTeamScore("RED");
         int blueScore = gameTeams.getTeamScore("BLUE");
         for (UUID playerId : participants) {
@@ -412,6 +418,7 @@ public final class GameSession {
 
     public void shutdown() {
         timer.cancel();
+        killCam.cancelAll();
         state = GameState.WAITING;
         gameTeams.clear();
         for (UUID playerId : participants) {
@@ -430,6 +437,26 @@ public final class GameSession {
         participants.clear();
         nextGameQueue.clear();
         worldRotation.clear();
+    }
+
+    /** 킬캠이 끝난 참가자를 팀 스폰으로 보내고 더블 점프를 다시 켠다(관전 모드를 거치며 비행 허용이 풀린다). */
+    private void respawn(Player player) {
+        String team = gameTeams.getTeamOf(player);
+        if (!isPlaying(player) || team == null) {
+            return;
+        }
+        player.setFallDistance(0.0F);
+        player.teleport(worlds.teamSpawn(currentWorld.name(), team));
+        doubleJump.enable(player);
+    }
+
+    /** 레일건에 맞아 처치될 수 있는 참가자인지. 킬캠 중이거나 리스폰 직후 무적이면 아니다. */
+    public boolean canBeKilled(Player player) {
+        return isPlaying(player) && !killCam.isDead(player) && !killCam.isProtected(player);
+    }
+
+    public KillCam getKillCam() {
+        return killCam;
     }
 
     public DoubleJump getDoubleJump() {
