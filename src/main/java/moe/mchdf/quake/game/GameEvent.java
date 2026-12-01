@@ -59,8 +59,12 @@ public sealed interface GameEvent {
     record NotAdmitted(Player player) implements GameEvent {
     }
 
-    /** 게임 종료(플레이어별). {@code team}은 배정된 팀이며 없으면 {@code null} */
-    record GameFinished(Player player, String team, int redScore, int blueScore, boolean cancelled)
+    /**
+     * 게임 종료(플레이어별). {@code team}은 배정된 팀이며 없으면 {@code null}.
+     * {@code redMvp}·{@code blueMvp}는 팀별 MVP이며 처치한 사람이 없거나 취소된 게임이면 {@code null}
+     */
+    record GameFinished(Player player, String team, int redScore, int blueScore, boolean cancelled,
+                        PlayerStats redMvp, PlayerStats blueMvp)
             implements GameEvent {
     }
 

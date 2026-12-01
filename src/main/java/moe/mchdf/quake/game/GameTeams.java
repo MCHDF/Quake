@@ -34,6 +34,11 @@ public final class GameTeams {
     private final Map<UUID, Integer> kills = new HashMap<>();
     // 처치당한 수. 게임 중에만 보관하고 아직 화면에 표시하거나 DB에 저장하지 않는다.
     private final Map<UUID, Integer> deaths = new HashMap<>();
+    private final Map<UUID, Integer> headshots = new HashMap<>();
+    // 마지막 처치가 이번 게임 전체에서 몇 번째 처치였는지. MVP 동점(그 처치 수에 먼저 도달한 사람)을 가른다.
+    private final Map<UUID, Long> killOrder = new HashMap<>();
+    private final Map<UUID, String> names = new HashMap<>();
+    private long killSequence;
     private boolean active;
     private int targetScore = 5;
     private Runnable targetReachedListener;
@@ -65,6 +70,8 @@ public final class GameTeams {
             playerTeams.put(player.getUniqueId(), i % 2 == 0 ? "RED" : "BLUE");
             kills.put(player.getUniqueId(), 0);
             deaths.put(player.getUniqueId(), 0);
+            headshots.put(player.getUniqueId(), 0);
+            names.put(player.getUniqueId(), player.getName());
         }
         teamScores.put("RED", 0);
         teamScores.put("BLUE", 0);
@@ -128,6 +135,10 @@ public final class GameTeams {
         teamScores.put(team, newScore);
         int shooterKills = kills.merge(shooter.getUniqueId(), 1, Integer::sum);
         deaths.merge(target.getUniqueId(), 1, Integer::sum);
+        if (zone == HitZone.HEAD) {
+            headshots.merge(shooter.getUniqueId(), 1, Integer::sum);
+        }
+        killOrder.put(shooter.getUniqueId(), ++killSequence);
         for (Scoreboard board : participantBoards()) {
             Objective objective = board.getObjective(KILLS_OBJECTIVE);
             if (objective != null) {
@@ -153,6 +164,26 @@ public final class GameTeams {
     /** 이번 게임에서 이 플레이어가 맞은(처치당한) 횟수 */
     public int getDeaths(Player player) {
         return player == null ? 0 : deaths.getOrDefault(player.getUniqueId(), 0);
+    }
+
+    /** 이번 게임의 이 팀 MVP({@link PlayerStats#MVP_ORDER} 1위). 아직 팀에 남아 있는 사람 중 처치가 있는 사람만 뽑으며, 없으면 {@code null} */
+    public PlayerStats mvp(String team) {
+        PlayerStats best = null;
+        for (Map.Entry<UUID, String> entry : playerTeams.entrySet()) {
+            if (!entry.getValue().equals(team)) {
+                continue;
+            }
+            PlayerStats stats = stats(entry.getKey(), team);
+            if (stats.kills() > 0 && (best == null || PlayerStats.MVP_ORDER.compare(stats, best) < 0)) {
+                best = stats;
+            }
+        }
+        return best;
+    }
+
+    private PlayerStats stats(UUID id, String team) {
+        return new PlayerStats(id, names.getOrDefault(id, "?"), team, kills.getOrDefault(id, 0),
+                deaths.getOrDefault(id, 0), headshots.getOrDefault(id, 0), killOrder.getOrDefault(id, Long.MAX_VALUE));
     }
 
     int getTeamScore(String teamName) {
@@ -267,6 +298,10 @@ public final class GameTeams {
         teamScores.clear();
         kills.clear();
         deaths.clear();
+        headshots.clear();
+        killOrder.clear();
+        names.clear();
+        killSequence = 0;
         active = false;
         pointScoredListener = null;
         targetReachedListener = null;

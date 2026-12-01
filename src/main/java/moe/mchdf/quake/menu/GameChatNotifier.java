@@ -44,9 +44,9 @@ public final class GameChatNotifier implements GameListener {
             }
             case GameEvent.NotAdmitted e -> e.player().sendMessage(
                     Component.text("이번 월드의 정원을 초과하여 다음 게임을 기다립니다.", NamedTextColor.YELLOW));
-            case GameEvent.GameFinished e -> e.player().sendMessage(Component.text(e.cancelled()
-                    ? "참여 인원 부족으로 게임이 취소되었습니다."
-                    : "게임이 종료되었습니다.", NamedTextColor.GOLD));
+            case GameEvent.GameFinished e -> e.player().sendMessage(e.cancelled()
+                    ? Component.text("참여 인원 부족으로 게임이 취소되었습니다.", NamedTextColor.GOLD)
+                    : MatchResultMessage.build(e.redScore(), e.blueScore(), e.redMvp(), e.blueMvp()));
             case GameEvent.AutoJoined e -> e.player().sendMessage(Component.text(e.previousGameCancelled()
                     ? "이전 게임이 인원 부족으로 취소되어 다음 게임에 자동 참여했습니다."
                     : "이전 게임이 종료되어 다음 게임에 자동 참여했습니다.", NamedTextColor.GREEN));

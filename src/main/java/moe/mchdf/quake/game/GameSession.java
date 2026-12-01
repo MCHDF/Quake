@@ -375,6 +375,8 @@ public final class GameSession {
         killCam.cancelAll();
         int redScore = gameTeams.getTeamScore("RED");
         int blueScore = gameTeams.getTeamScore("BLUE");
+        PlayerStats redMvp = cancelled ? null : gameTeams.mvp("RED");
+        PlayerStats blueMvp = cancelled ? null : gameTeams.mvp("BLUE");
         for (UUID playerId : participants) {
             Player player = Bukkit.getPlayer(playerId);
             if (player != null) {
@@ -382,7 +384,8 @@ public final class GameSession {
                 restoreWalkSpeed(player);
                 publish(new GameEvent.PlayerHidden(player));
                 lobbyArrival.resetAndSend(player);
-                publish(new GameEvent.GameFinished(player, gameTeams.getTeamOf(player), redScore, blueScore, cancelled));
+                publish(new GameEvent.GameFinished(player, gameTeams.getTeamOf(player), redScore, blueScore, cancelled,
+                        redMvp, blueMvp));
                 if (player.isOnline() && autoRejoin.test(player)) {
                     nextGameQueue.add(playerId);
                 }
