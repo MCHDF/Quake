@@ -343,7 +343,10 @@ public final class GameSession {
         gameTeams.setPointScoredListener(event -> {
             publish(event);
             updateScoreDisplay.run();
-            // 마지막 득점으로 게임이 끝나면 finishGame이 곧바로 킬캠을 모두 거둔다.
+            // 이 득점으로 목표 점수에 닿으면 곧바로 게임이 끝나므로 킬캠(과 모드 카드)을 시작하지 않는다.
+            if (gameTeams.getTeamScore(event.shooterTeam()) >= targetScore) {
+                return;
+            }
             // 거리는 킬캠이 맞은 사람을 카메라 자리로 옮기기 전에 잰다.
             int distance = distance(event.shooter(), event.target());
             if (killCam.start(event.target(), event.shooter())) {
