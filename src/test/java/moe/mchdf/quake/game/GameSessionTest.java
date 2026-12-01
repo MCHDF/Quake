@@ -137,7 +137,7 @@ class GameSessionTest {
 
         disconnect(first);
         assertTrue(events.contains(new GameEvent.PlayerHidden(first)));
-        assertTrue(events.contains(new GameEvent.GameFinished(second, "RED", 0, 0, true)));
+        assertTrue(events.contains(new GameEvent.GameFinished(second, "RED", 0, 0, true, null, null)));
         assertTrue(events.contains(new GameEvent.AutoJoined(second, true)));
     }
 

@@ -37,7 +37,7 @@ final class GameDisplay implements GameListener {
                     running(e.remainingSeconds(), e.totalSeconds(), e.redScore(), e.blueScore(), e.targetScore());
             case GameEvent.GameFinished e -> {
                 if (!e.cancelled() && e.team() != null) {
-                    showResult(e.player(), e.team(), e.redScore(), e.blueScore());
+                    showResult(e.player(), e.team(), e.redScore(), e.blueScore(), winnerMvp(e));
                 }
             }
             default -> {
@@ -83,7 +83,14 @@ final class GameDisplay implements GameListener {
         bar.color(leadingColor(redScore, blueScore));
     }
 
-    void showResult(Player player, String team, int redScore, int blueScore) {
+    /** 이긴 팀의 MVP. 무승부거나 이긴 팀에 처치한 사람이 없으면 {@code null} */
+    private static PlayerStats winnerMvp(GameEvent.GameFinished e) {
+        int compare = Integer.compare(e.redScore(), e.blueScore());
+        return compare > 0 ? e.redMvp() : compare < 0 ? e.blueMvp() : null;
+    }
+
+    /** 승패 타이틀. 부제목에 최종 점수와, 이긴 팀 MVP가 있으면 그 이름(팀 색)을 붙인다. 두 팀 모두 같은 부제목을 본다. */
+    void showResult(Player player, String team, int redScore, int blueScore, PlayerStats winnerMvp) {
         int teamScore = team.equals("RED") ? redScore : blueScore;
         int opponentScore = team.equals("RED") ? blueScore : redScore;
         Component result = switch (Integer.compare(teamScore, opponentScore)) {
@@ -92,6 +99,11 @@ final class GameDisplay implements GameListener {
             default -> Component.text("무승부", NamedTextColor.GOLD, TextDecoration.BOLD);
         };
         Component subtitle = Component.text("최종 점수  |  ").append(teamScores(redScore, blueScore, false));
+        if (winnerMvp != null) {
+            subtitle = Component.textOfChildren(subtitle,
+                    Component.text("   ·   MVP ", NamedTextColor.GOLD),
+                    Component.text(winnerMvp.name(), GameTeams.colorOf(winnerMvp.team())));
+        }
         player.showTitle(Title.title(result, subtitle, RESULT_TIMES));
     }
 

@@ -109,6 +109,12 @@ class GameTeamsTest {
             verify(scores.get(board).get(shooter.getName())).setScore(2);
         }
 
+        // 처치한 팀에서만 MVP가 나오고, 처치가 없는 팀은 MVP가 없다.
+        PlayerStats mvp = teams.mvp("RED");
+        assertEquals(shooter.getName(), mvp.name());
+        assertEquals(2, mvp.kills());
+        assertNull(teams.mvp("BLUE"));
+
         teams.clear();
         assertEquals(0, teams.getKills(shooter));
         assertEquals(0, teams.getDeaths(target));
