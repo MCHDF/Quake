@@ -64,11 +64,11 @@ public final class KillCam implements Listener {
         this.respawn = respawn;
     }
 
-    /** {@code killer}에게 처치당한 {@code victim}의 킬캠을 시작한다. 이미 킬캠 중이면 무시한다. */
-    void start(Player victim, Player killer) {
+    /** {@code killer}에게 처치당한 {@code victim}의 킬캠을 시작한다. 이미 킬캠 중이면 무시하고 {@code false}를 돌려준다. */
+    boolean start(Player victim, Player killer) {
         UUID victimId = victim.getUniqueId();
         if (deaths.containsKey(victimId) || victim.equals(killer)) {
-            return;
+            return false;
         }
         protectedUntil.remove(victimId);
         Location cameraAt = cameraLocation(killer);
@@ -82,6 +82,7 @@ public final class KillCam implements Listener {
         Death death = new Death(killer.getUniqueId(), camera);
         deaths.put(victimId, death);
         death.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(victimId, death), 1L, 1L);
+        return true;
     }
 
     private void tick(UUID victimId, Death death) {

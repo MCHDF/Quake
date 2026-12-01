@@ -344,7 +344,13 @@ public final class GameSession {
             publish(event);
             updateScoreDisplay.run();
             // 마지막 득점으로 게임이 끝나면 finishGame이 곧바로 킬캠을 모두 거둔다.
-            killCam.start(event.target(), event.shooter());
+            // 거리는 킬캠이 맞은 사람을 카메라 자리로 옮기기 전에 잰다.
+            int distance = distance(event.shooter(), event.target());
+            if (killCam.start(event.target(), event.shooter())) {
+                publish(new GameEvent.KillCamStarted(event.target(), event.shooter(), distance,
+                        gameTeams.getKills(event.shooter()), gameTeams.getDeaths(event.shooter()),
+                        KillCam.KILL_CAM_TICKS));
+            }
         });
         timer.start(duration, remaining -> {
             gameRemaining = remaining;
@@ -448,6 +454,16 @@ public final class GameSession {
         player.setFallDistance(0.0F);
         player.teleport(worlds.teamSpawn(currentWorld.name(), team));
         doubleJump.enable(player);
+    }
+
+    /** 두 플레이어 발 위치 사이 거리(블록, 반올림). 월드가 다르면 0 */
+    private static int distance(Player a, Player b) {
+        Location from = a.getLocation();
+        Location to = b.getLocation();
+        if (from == null || to == null || !java.util.Objects.equals(from.getWorld(), to.getWorld())) {
+            return 0;
+        }
+        return (int) Math.round(from.distance(to));
     }
 
     /** 레일건에 맞아 처치될 수 있는 참가자인지. 킬캠 중이거나 리스폰 직후 무적이면 아니다. */
