@@ -17,6 +17,7 @@ import moe.mchdf.quake.menu.WorldDeleteMenu;
 import moe.mchdf.quake.menu.WorldTeleportMenu;
 import moe.mchdf.quake.mod.ModHandshake;
 import moe.mchdf.quake.mod.ModHitMarker;
+import moe.mchdf.quake.mod.ModKillCam;
 import moe.mchdf.quake.mod.ModKillFeed;
 import moe.mchdf.quake.mod.ModPlayerSettings;
 import moe.mchdf.quake.mod.ModSettingsScreen;
@@ -82,6 +83,9 @@ public final class Quake extends JavaPlugin {
         modKillFeed.register();
         game.addListener(modKillFeed);
         game.addListener(new GameChatNotifier(modKillFeed::receives));
+        ModKillCam modKillCam = new ModKillCam(this, modHandshake);
+        modKillCam.register();
+        game.addListener(modKillCam);
         ModSettingsScreen modSettingsScreen = new ModSettingsScreen(this, modHandshake);
         modSettingsScreen.register();
         new ModPlayerSettings(this, modHandshake, playerSettings).register();

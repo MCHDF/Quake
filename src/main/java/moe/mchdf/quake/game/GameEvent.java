@@ -42,6 +42,15 @@ public sealed interface GameEvent {
                        List<UUID> recipients) implements GameEvent {
     }
 
+    /**
+     * 처치당한 {@code victim}의 킬캠이 시작됨. {@code distance}는 처치 순간 두 사람 사이 거리(블록, 반올림),
+     * {@code killerKills}·{@code killerDeaths}는 이번 처치까지 반영한 처치한 사람의 이번 게임 킬·데스 수,
+     * {@code durationTicks}는 킬캠 길이(이 시간이 지나면 리스폰)
+     */
+    record KillCamStarted(Player victim, Player killer, int distance, int killerKills,
+                          int killerDeaths, int durationTicks) implements GameEvent {
+    }
+
     /** 게임 월드 이동에 실패해 다음 월드로 넘어감. {@code applicants}는 영향을 받은 참여 대기자 */
     record TeleportFailed(List<UUID> applicants) implements GameEvent {
     }

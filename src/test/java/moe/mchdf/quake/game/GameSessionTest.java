@@ -515,6 +515,26 @@ class GameSessionTest {
     }
 
     @Test
+    void gameEndingKillSkipsKillCam() {
+        Player first = player();
+        Player second = player();
+        game.join(first);
+        game.join(second);
+        tickSeconds(GameSettings.COUNTDOWN_SECONDS);
+        assertTrue(game.isRunning());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<java.util.function.Consumer<GameEvent.PointScored>> pointScored =
+                ArgumentCaptor.forClass(java.util.function.Consumer.class);
+        GameTeams gameTeams = teams.constructed().getFirst();
+        verify(gameTeams).setPointScoredListener(pointScored.capture());
+        when(gameTeams.getTeamScore("RED")).thenReturn(game.getTargetScore());
+
+        pointScored.getValue().accept(new GameEvent.PointScored(first, "RED", second, "BLUE", HitZone.BODY, List.of()));
+
+        verify(killCams.constructed().getFirst(), never()).start(any(), any());
+    }
+
+    @Test
     void normalEndPromotesQueueAndReturningPlayersAndStartsExactlyOneCountdown() {
         game.setGameDurationSeconds(3);
         Player first = player();
