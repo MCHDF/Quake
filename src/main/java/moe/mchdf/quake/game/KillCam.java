@@ -94,12 +94,14 @@ public final class KillCam implements Listener {
             return;
         }
         Player killer = Bukkit.getPlayer(death.killerId);
-        // 처치한 사람이 나갔거나 다른 월드로 갔으면 카메라는 마지막 자리에 둔다.
-        if (killer != null && killer.getWorld().equals(death.camera.getWorld())) {
+        // 처치한 사람이 나갔거나, 다른 월드로 갔거나, 그 사이 처치당해 자기 킬캠으로 옮겨 갔으면 카메라는 마지막 자리에 둔다.
+        if (killer != null && !deaths.containsKey(death.killerId)
+                && killer.getWorld().equals(death.camera.getWorld())) {
             death.camera.teleport(cameraLocation(killer));
         }
         // 엔티티가 클라이언트에 막 생긴 다음 틱부터 시점을 붙이고, 풀렸으면 다시 붙인다.
-        if (victim.getSpectatorTarget() != death.camera) {
+        // 관리자가 게임 모드를 바꿨으면 붙일 수 없으므로(예외) 건너뛴다.
+        if (victim.getGameMode() == GameMode.SPECTATOR && victim.getSpectatorTarget() != death.camera) {
             victim.setSpectatorTarget(death.camera);
         }
     }
@@ -111,10 +113,14 @@ public final class KillCam implements Listener {
         }
         death.task.cancel();
         Player victim = Bukkit.getPlayer(victimId);
-        if (victim != null) {
-            victim.setSpectatorTarget(null);
+        try {
+            // 관전 모드가 아니면 시점 해제가 예외를 던진다(킬캠 중 관리자가 게임 모드를 바꾼 경우).
+            if (victim != null && victim.getGameMode() == GameMode.SPECTATOR) {
+                victim.setSpectatorTarget(null);
+            }
+        } finally {
+            death.camera.remove();
         }
-        death.camera.remove();
         if (victim == null) {
             return;
         }
