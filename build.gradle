@@ -12,10 +12,19 @@ repositories {
     maven {
         url = uri('https://repo.papermc.io/repository/maven-public/')
     }
+    // ProtocolLib: 관전자에게만 보이는 발광 등 플레이어별 패킷 처리
+    maven {
+        url = uri('https://repo.dmulloy2.net/repository/public/')
+        content {
+            includeGroup 'net.dmulloy2'
+        }
+    }
 }
 
 dependencies {
     compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
+    // 서버에 따로 설치하는 플러그인이므로 jar에 넣지 않는다. 26.3 지원은 5.5.0 개발 빌드부터다.
+    compileOnly 'net.dmulloy2:ProtocolLib:5.5.0-SNAPSHOT'
     implementation 'com.zaxxer:HikariCP:6.3.0'
     implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
     testImplementation 'io.papermc.paper:paper-api:26.3.build.+'
@@ -41,6 +50,10 @@ tasks.named('runServer') {
     // This is the only required configuration besides applying the plugin.
     // Your plugin's jar (or shadowJar if present) will be used automatically.
     minecraftVersion('26.3')
+    // 26.3을 지원하는 ProtocolLib 개발 빌드(정식 릴리스 5.4.0은 26.3 이전 버전)
+    downloadPlugins {
+        url('https://github.com/dmulloy2/ProtocolLib/releases/download/dev-build/ProtocolLib.jar')
+    }
     jvmArgs('-Xms2G', '-Xmx2G')
 }
 
