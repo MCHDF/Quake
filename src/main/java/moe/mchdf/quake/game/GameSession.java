@@ -331,7 +331,7 @@ public final class GameSession {
                 playing.add(player);
             }
         }
-        spectators.startRound(Bukkit.getWorld(currentWorld.name()), playing);
+        spectators.startRound(Bukkit.getWorld(currentWorld.name()), playing, this::spectatorSpawn);
         // 정원을 넘어 다음 판을 기다리는 사람도 이번 판을 관전한다.
         overflow.forEach(this::startSpectating);
         for (UUID playerId : participants) {
@@ -377,6 +377,7 @@ public final class GameSession {
         });
         timer.start(duration, remaining -> {
             gameRemaining = remaining;
+            spectators.keepInside();
             updateScoreDisplay.run();
             gameTeams.updateTabListFooter();
         },
@@ -463,6 +464,7 @@ public final class GameSession {
         timer.cancel();
         killCam.cancelAll();
         for (UUID spectatorId : spectators.list()) {
+            spectators.remove(spectatorId);
             Player spectator = Bukkit.getPlayer(spectatorId);
             if (spectator != null) {
                 publish(new GameEvent.PlayerHidden(spectator));
@@ -491,7 +493,7 @@ public final class GameSession {
     }
 
     private void startSpectating(Player player) {
-        if (spectators.add(player, this::spectatorSpawn)) {
+        if (spectators.add(player)) {
             gameTeams.addViewer(player);
             publish(new GameEvent.PlayerShown(player));
         }

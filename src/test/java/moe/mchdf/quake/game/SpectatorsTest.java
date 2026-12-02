@@ -49,8 +49,9 @@ class SpectatorsTest {
         playing = player();
         spectator = player();
         lobby = player();
-        spectators.startRound(world, List.of(playing));
-        assertTrue(spectators.add(spectator, () -> new Location(world, 0, 80, 0)));
+        spectators.startRound(world, List.of(playing), () -> new Location(world, 0, 80, 0));
+        when(spectator.teleport(any(Location.class))).thenReturn(true);
+        assertTrue(spectators.add(spectator));
     }
 
     private Set<Audience> chatViewers(Player sender) {
@@ -69,6 +70,49 @@ class SpectatorsTest {
         assertTrue(spectators.isSpectator(spectator.getUniqueId()));
         assertSame(playing, spectators.playerByEntityId(playing.getEntityId()));
         assertNull(spectators.playerByEntityId(spectator.getEntityId()));
+    }
+
+    @Test
+    void failedTeleportUndoesSpectating() {
+        Player blocked = player();
+        when(blocked.getGameMode()).thenReturn(GameMode.ADVENTURE);
+        when(blocked.teleport(any(Location.class))).thenReturn(false);
+
+        assertFalse(spectators.add(blocked));
+
+        assertFalse(spectators.isSpectator(blocked.getUniqueId()));
+        verify(blocked).setGameMode(GameMode.ADVENTURE);
+    }
+
+    @Test
+    void spectatorsCannotTeleportOutOfTheArenaByAnyCause() {
+        Location inside = new Location(world, 0, 70, 0);
+        Location otherWorld = new Location(mock(World.class), 0, 70, 0);
+        when(border.isInside(inside)).thenReturn(true);
+        var command = new org.bukkit.event.player.PlayerTeleportEvent(spectator, inside, otherWorld,
+                org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.COMMAND);
+        var stay = new org.bukkit.event.player.PlayerTeleportEvent(spectator, inside, inside,
+                org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.SPECTATE);
+
+        spectators.onTeleport(command);
+        spectators.onTeleport(stay);
+
+        assertTrue(command.isCancelled());
+        assertFalse(stay.isCancelled());
+    }
+
+    @Test
+    void spectatorDraggedOutsideBorderIsBroughtBack() {
+        Location outside = new Location(world, 999, 70, 0);
+        when(border.isInside(outside)).thenReturn(false);
+        when(spectator.getLocation()).thenReturn(outside);
+        when(spectator.getSpectatorTarget()).thenReturn(playing);
+        try (var bukkit = org.mockito.Mockito.mockStatic(org.bukkit.Bukkit.class)) {
+            bukkit.when(() -> org.bukkit.Bukkit.getPlayer(spectator.getUniqueId())).thenReturn(spectator);
+            spectators.keepInside();
+        }
+        verify(spectator).setSpectatorTarget(null);
+        org.mockito.Mockito.verify(spectator, org.mockito.Mockito.times(2)).teleport(any(Location.class));
     }
 
     @Test

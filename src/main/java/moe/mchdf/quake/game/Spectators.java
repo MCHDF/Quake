@@ -37,14 +37,17 @@ public final class Spectators implements Listener {
     private final Map<UUID, Integer> players = new ConcurrentHashMap<>();
     private final Map<Integer, Player> playerEntities = new ConcurrentHashMap<>();
     private volatile World gameWorld;
+    /** 관전을 시작하는 자리. 보더 밖으로 끌려간 관전자를 되돌릴 때도 쓴다. */
+    private Supplier<Location> home;
 
     private enum Group {
         PLAYING, SPECTATING, LOBBY
     }
 
-    /** 판이 시작됐다. 이 참가자들이 관전 대상이 되고 채팅이 나뉜다. */
-    void startRound(World world, Collection<Player> playing) {
+    /** 판이 시작됐다. 이 참가자들이 관전 대상이 되고 채팅이 나뉜다. {@code home}은 관전을 시작하는 자리 */
+    void startRound(World world, Collection<Player> playing, Supplier<Location> home) {
         gameWorld = world;
+        this.home = home;
         players.clear();
         playerEntities.clear();
         for (Player player : playing) {
@@ -64,6 +67,7 @@ public final class Spectators implements Listener {
     /** 판이 끝났다. 관전자는 {@link GameSession}이 먼저 로비로 보낸 뒤 부른다. */
     void endRound() {
         gameWorld = null;
+        home = null;
         players.clear();
         playerEntities.clear();
         spectators.clear();
@@ -71,17 +75,41 @@ public final class Spectators implements Listener {
 
     /**
      * 관전을 시작한다. 발광 패킷이 첫 화면부터 붙도록 목록에 먼저 넣고 나서 게임 월드로 옮긴다.
-     *
-     * @param where 관전을 시작할 자리. 새 관전자일 때만 구한다.
+     * 옮기지 못하면(다른 플러그인이 막는 등) 되돌리고 {@code false}를 돌려준다.
      */
-    boolean add(Player player, Supplier<Location> where) {
-        if (gameWorld == null || !spectators.add(player.getUniqueId())) {
+    boolean add(Player player) {
+        if (gameWorld == null || home == null || !spectators.add(player.getUniqueId())) {
             return false;
         }
+        GameMode previous = player.getGameMode();
         player.closeInventory();
         player.setGameMode(GameMode.SPECTATOR);
-        player.teleport(where.get());
+        if (!player.teleport(home.get())) {
+            spectators.remove(player.getUniqueId());
+            player.setGameMode(previous);
+            return false;
+        }
         return true;
+    }
+
+    /**
+     * 관전자가 보더 밖에 있으면 시점을 풀고 관전 시작 자리로 되돌린다. 관전하던 참가자가 처치당하면 시점이 보더 밖에 놓일 수
+     * 있는 킬캠 카메라를 따라가는데, 이 이동은 이동 이벤트를 거치지 않으므로 주기적으로 확인한다.
+     */
+    void keepInside() {
+        if (gameWorld == null || home == null) {
+            return;
+        }
+        for (UUID id : spectators) {
+            Player player = org.bukkit.Bukkit.getPlayer(id);
+            if (player == null || inside(player.getLocation())) {
+                continue;
+            }
+            if (player.getSpectatorTarget() != null) {
+                player.setSpectatorTarget(null);
+            }
+            player.teleport(home.get());
+        }
     }
 
     /** 관전을 끝낸다. 로비로 보내는 것은 부른 쪽이 한다. */
@@ -140,11 +168,13 @@ public final class Spectators implements Listener {
         }
     }
 
-    /** 숫자 키 메뉴로 다른 월드나 월드 보더 밖으로 순간이동하지 못하게 한다. */
+    /**
+     * 숫자 키 메뉴·명령어 등 어떤 순간이동으로도 다른 월드나 월드 보더 밖으로 가지 못하게 한다.
+     * 관전을 끝내고 로비로 보낼 때는 목록에서 먼저 빼므로 막히지 않는다.
+     */
     @EventHandler(ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
-        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE
-                && isSpectator(event.getPlayer().getUniqueId()) && !inside(event.getTo())) {
+        if (isSpectator(event.getPlayer().getUniqueId()) && !inside(event.getTo())) {
             event.setCancelled(true);
         }
     }
