@@ -38,6 +38,8 @@ public final class GameTeams {
     // 마지막 처치가 이번 게임 전체에서 몇 번째 처치였는지. MVP 동점(그 처치 수에 먼저 도달한 사람)을 가른다.
     private final Map<UUID, Long> killOrder = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
+    // 관전자. 팀은 없지만 스코어보드에 두 팀을 등록해 팀 색(이름표·탭 목록·발광 테두리)을 보고, 처치 알림도 받는다.
+    private final java.util.Set<UUID> viewers = new java.util.LinkedHashSet<>();
     private long killSequence;
     private boolean active;
     private int targetScore = 5;
@@ -77,19 +79,45 @@ public final class GameTeams {
         teamScores.put("BLUE", 0);
         active = true;
         // 참가자 각자의 스코어보드에 두 팀과 전체 참가자를 등록해야 팀 색과 이름표 숨김이 보인다.
-        // 참가자가 아닌 플레이어의 스코어보드에는 등록하지 않으므로 그들은 기본 탭 목록을 그대로 본다.
+        // 참가자·관전자가 아닌 플레이어의 스코어보드에는 등록하지 않으므로 그들은 기본 탭 목록을 그대로 본다.
         for (Player viewer : players) {
-            Scoreboard board = boards.boardOf(viewer);
-            Team red = createTeam(board, "RED", RED_COLOR);
-            Team blue = createTeam(board, "BLUE", BLUE_COLOR);
-            Objective objective = board.registerNewObjective(KILLS_OBJECTIVE, Criteria.DUMMY, Component.text("처치"));
-            objective.setDisplaySlot(DisplaySlot.PLAYER_LIST);
-            for (Player member : players) {
-                ("RED".equals(getTeamOf(member)) ? red : blue).addEntry(member.getName());
-                objective.getScore(member.getName()).setScore(0);
-            }
+            registerDisplay(viewer);
         }
         updateTabListFooter();
+    }
+
+    /** 관전자를 더한다. 그 사람 스코어보드에 두 팀과 지금 참가자들의 처치 수를 등록한다. */
+    public void addViewer(Player viewer) {
+        if (!active || playerTeams.containsKey(viewer.getUniqueId()) || !viewers.add(viewer.getUniqueId())) {
+            return;
+        }
+        registerDisplay(viewer);
+    }
+
+    /** 관전자를 뺀다. 그 사람 스코어보드에서 게임용 팀 표시를 지운다. */
+    public void removeViewer(Player viewer) {
+        if (!viewers.remove(viewer.getUniqueId())) {
+            return;
+        }
+        Scoreboard board = boards.find(viewer.getUniqueId());
+        if (board != null) {
+            removeTeamDisplay(board);
+        }
+    }
+
+    private void registerDisplay(Player viewer) {
+        Scoreboard board = boards.boardOf(viewer);
+        Team red = createTeam(board, "RED", RED_COLOR);
+        Team blue = createTeam(board, "BLUE", BLUE_COLOR);
+        Objective objective = board.registerNewObjective(KILLS_OBJECTIVE, Criteria.DUMMY, Component.text("처치"));
+        objective.setDisplaySlot(DisplaySlot.PLAYER_LIST);
+        playerTeams.forEach((id, team) -> {
+            String name = names.get(id);
+            if (name != null) {
+                ("RED".equals(team) ? red : blue).addEntry(name);
+                objective.getScore(name).setScore(kills.getOrDefault(id, 0));
+            }
+        });
     }
 
     public String getTeamOf(Player player) {
@@ -147,8 +175,10 @@ public final class GameTeams {
         }
         updateTabListFooter();
         if (pointScoredListener != null) {
+            List<UUID> recipients = new ArrayList<>(playerTeams.keySet());
+            recipients.addAll(viewers);
             pointScoredListener.accept(new GameEvent.PointScored(shooter, team, target, targetTeam, zone,
-                    List.copyOf(playerTeams.keySet())));
+                    List.copyOf(recipients)));
         }
 
         if (newScore >= targetScore && targetReachedListener != null) {
@@ -209,10 +239,12 @@ public final class GameTeams {
         return "RED".equals(team) ? RED_COLOR : BLUE_COLOR;
     }
 
-    /** 지금 접속해 있는 참가자들의 개인 스코어보드 */
+    /** 지금 접속해 있는 참가자와 관전자들의 개인 스코어보드 */
     private List<Scoreboard> participantBoards() {
         List<Scoreboard> result = new ArrayList<>();
-        for (UUID id : playerTeams.keySet()) {
+        List<UUID> ids = new ArrayList<>(playerTeams.keySet());
+        ids.addAll(viewers);
+        for (UUID id : ids) {
             Scoreboard board = boards.find(id);
             if (board != null) {
                 result.add(board);
@@ -284,6 +316,13 @@ public final class GameTeams {
     }
 
     void clear() {
+        for (UUID id : new ArrayList<>(viewers)) {
+            Scoreboard board = boards.find(id);
+            if (board != null) {
+                removeTeamDisplay(board);
+            }
+        }
+        viewers.clear();
         for (UUID id : new ArrayList<>(playerTeams.keySet())) {
             Scoreboard board = boards.find(id);
             if (board != null) {
