@@ -322,6 +322,10 @@ class GameSessionTest {
         return player;
     }
 
+    private GameTeams gameTeamsOf() {
+        return teams.constructed().getFirst();
+    }
+
     private void verifyLobbyArrival(Player player) {
         verify(player.getInventory()).clear();
         verify(player.getInventory()).setHeldItemSlot(0);
@@ -551,7 +555,10 @@ class GameSessionTest {
         game.join(other);
         assertTrue(game.isQueued(next));
         assertFalse(game.contains(next));
-        verify(next, never()).showBossBar(any());
+        // 게임 중에 참여한 사람은 다음 판을 기다리며 관전한다. 보스바도 본다.
+        verify(next).setGameMode(GameMode.SPECTATOR);
+        verify(gameTeamsOf()).addViewer(next);
+        verify(next).showBossBar(any());
         var bar = ArgumentCaptor.forClass(BossBar.class);
         verify(first).showBossBar(bar.capture());
         @SuppressWarnings("unchecked")
@@ -578,13 +585,16 @@ class GameSessionTest {
         verifyLobbyArrival(second);
         // 게임이 끝나면 킬캠 중인 사람이 로비로 가기 전에 관전 모드에서 풀려야 한다.
         verify(killCam).cancelAll();
-        verify(next, never()).teleport(lobbySpawn);
+        // 관전하던 대기자도 참가자와 똑같이 로비로 돌아간다.
+        verify(next).teleport(lobbySpawn);
         assertTrue(game.contains(next));
         assertTrue(game.contains(other));
         assertFalse(game.isQueued(next));
         assertEquals(GameState.COUNTDOWN, game.getState());
         assertEquals(1, tasks.stream().filter(task -> !task.cancelled).count());
-        verify(next).showBossBar(any());
+        // 관전자도 결과 타이틀을 받고, 다음 판 참가자로 다시 보스바를 본다.
+        verify(next).showTitle(any(Title.class));
+        verify(next, times(2)).showBossBar(any());
         tickSeconds(30);
         assertTrue(game.isRunning());
         verify(lobbyItems).remove(next);

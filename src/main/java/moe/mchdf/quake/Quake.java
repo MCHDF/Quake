@@ -6,6 +6,7 @@ import moe.mchdf.quake.command.SettingsCommand;
 import moe.mchdf.quake.database.DatabaseManager;
 import moe.mchdf.quake.database.GameWorldRepository;
 import moe.mchdf.quake.game.GameSession;
+import moe.mchdf.quake.game.SpectatorGlow;
 import moe.mchdf.quake.listener.CombatRules;
 import moe.mchdf.quake.listener.PlayerListener;
 import moe.mchdf.quake.menu.GameChatNotifier;
@@ -120,6 +121,8 @@ public final class Quake extends JavaPlugin {
         getServer().getPluginManager().registerEvents(worldTeleportMenu, this);
         getServer().getPluginManager().registerEvents(game.getDoubleJump(), this);
         getServer().getPluginManager().registerEvents(game.getKillCam(), this);
+        getServer().getPluginManager().registerEvents(game.getSpectators(), this);
+        new SpectatorGlow(this, game.getSpectators()).register();
         getServer().getPluginManager().registerEvents(new RailGunListener(railGunWeapon), this);
         getServer().getOnlinePlayers().forEach(lobbyItems::give);
         // Plugin startup logic

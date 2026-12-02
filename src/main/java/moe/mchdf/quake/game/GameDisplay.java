@@ -36,7 +36,8 @@ final class GameDisplay implements GameListener {
             case GameEvent.Running e ->
                     running(e.remainingSeconds(), e.totalSeconds(), e.redScore(), e.blueScore(), e.targetScore());
             case GameEvent.GameFinished e -> {
-                if (!e.cancelled() && e.team() != null) {
+                // 팀이 없으면 관전자다. 관전자에게는 이긴 팀을 보여 준다.
+                if (!e.cancelled()) {
                     showResult(e.player(), e.team(), e.redScore(), e.blueScore(), winnerMvp(e));
                 }
             }
@@ -91,13 +92,7 @@ final class GameDisplay implements GameListener {
 
     /** 승패 타이틀. 부제목에 최종 점수와, 이긴 팀 MVP가 있으면 그 이름(팀 색)을 붙인다. 두 팀 모두 같은 부제목을 본다. */
     void showResult(Player player, String team, int redScore, int blueScore, PlayerStats winnerMvp) {
-        int teamScore = team.equals("RED") ? redScore : blueScore;
-        int opponentScore = team.equals("RED") ? blueScore : redScore;
-        Component result = switch (Integer.compare(teamScore, opponentScore)) {
-            case 1 -> Component.text("승리", NamedTextColor.GREEN, TextDecoration.BOLD);
-            case -1 -> Component.text("패배", NamedTextColor.RED, TextDecoration.BOLD);
-            default -> Component.text("무승부", NamedTextColor.GOLD, TextDecoration.BOLD);
-        };
+        Component result = team == null ? spectatorResult(redScore, blueScore) : teamResult(team, redScore, blueScore);
         Component subtitle = Component.text("최종 점수  |  ").append(teamScores(redScore, blueScore, false));
         if (winnerMvp != null) {
             subtitle = Component.textOfChildren(subtitle,
@@ -105,6 +100,26 @@ final class GameDisplay implements GameListener {
                     Component.text(winnerMvp.name(), GameTeams.colorOf(winnerMvp.team())));
         }
         player.showTitle(Title.title(result, subtitle, RESULT_TIMES));
+    }
+
+    private static Component teamResult(String team, int redScore, int blueScore) {
+        int teamScore = team.equals("RED") ? redScore : blueScore;
+        int opponentScore = team.equals("RED") ? blueScore : redScore;
+        return switch (Integer.compare(teamScore, opponentScore)) {
+            case 1 -> Component.text("승리", NamedTextColor.GREEN, TextDecoration.BOLD);
+            case -1 -> Component.text("패배", NamedTextColor.RED, TextDecoration.BOLD);
+            default -> Component.text("무승부", NamedTextColor.GOLD, TextDecoration.BOLD);
+        };
+    }
+
+    /** 관전자용: 「RED 승리」처럼 이긴 팀을 팀 색으로 */
+    private static Component spectatorResult(int redScore, int blueScore) {
+        int compare = Integer.compare(redScore, blueScore);
+        if (compare == 0) {
+            return Component.text("무승부", NamedTextColor.GOLD, TextDecoration.BOLD);
+        }
+        String winner = compare > 0 ? "RED" : "BLUE";
+        return Component.text(winner + " 승리", GameTeams.colorOf(winner), TextDecoration.BOLD);
     }
 
     /** 앞서는 팀의 색으로 보스바를 칠하고, 동점이면 중립색(흰색)으로 둔다. */
