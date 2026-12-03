@@ -45,7 +45,7 @@ public final class GameSession {
     private final List<GameListener> listeners = new ArrayList<>();
     private final DoubleJump doubleJump = new DoubleJump();
     private final KillCam killCam;
-    private final Spectators spectators = new Spectators();
+    private final Spectators spectators;
     private final GameTimer timer;
     private final GameSettings settings;
     private GameState state = GameState.WAITING;
@@ -59,6 +59,7 @@ public final class GameSession {
                        PlayerBoards boards) {
         this.lobbyArrival = lobbyArrival;
         gameTeams = new GameTeams(boards);
+        spectators = new Spectators(plugin);
         this.worlds = worlds;
         this.lobbyItems = lobbyItems;
         timer = new GameTimer(plugin);
@@ -337,7 +338,8 @@ public final class GameSession {
                 playing.add(player);
             }
         }
-        spectators.startRound(Bukkit.getWorld(currentWorld.name()), playing, this::spectatorSpawn);
+        spectators.startRound(Bukkit.getWorld(currentWorld.name()), playing, this::spectatorSpawn,
+                gameTeams::getTeamOf);
         // 정원을 넘어 다음 판을 기다리는 사람도 이번 판을 관전한다.
         overflow.forEach(this::startSpectating);
         for (UUID playerId : participants) {

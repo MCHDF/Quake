@@ -7,6 +7,7 @@ import moe.mchdf.quake.database.DatabaseManager;
 import moe.mchdf.quake.database.GameWorldRepository;
 import moe.mchdf.quake.game.GameSession;
 import moe.mchdf.quake.game.SpectatorGlow;
+import moe.mchdf.quake.menu.GameMessages;
 import moe.mchdf.quake.listener.CombatRules;
 import moe.mchdf.quake.listener.PlayerListener;
 import moe.mchdf.quake.menu.GameChatNotifier;
@@ -114,13 +115,15 @@ public final class Quake extends JavaPlugin {
         playerSettings.addChangeListener(railGunHands::onSettingsChanged);
         getServer().getPluginManager().registerEvents(railGunHands, this);
         RailGunWeapon railGunWeapon = new RailGunWeapon(this, game.getGameTeams(), modHitMarker, sounds,
-                railGunHands::railGunOnLeft, game::canBeKilled);
+                railGunHands::railGunOnLeft, game::canBeKilled,
+                player -> game.getSpectators().isSpectator(player.getUniqueId()));
         getServer().getPluginManager().registerEvents(new PlayerListener(book, menu, settingsMenu, game, lobbyArrival), this);
         getServer().getPluginManager().registerEvents(settingsMenu, this);
         getServer().getPluginManager().registerEvents(worldDeleteMenu, this);
         getServer().getPluginManager().registerEvents(worldTeleportMenu, this);
         getServer().getPluginManager().registerEvents(game.getDoubleJump(), this);
         getServer().getPluginManager().registerEvents(game.getKillCam(), this);
+        game.getSpectators().setLeaveAction(player -> player.sendMessage(GameMessages.leave(game.requestLeave(player))));
         getServer().getPluginManager().registerEvents(game.getSpectators(), this);
         new SpectatorGlow(this, game.getSpectators()).register();
         getServer().getPluginManager().registerEvents(new RailGunListener(railGunWeapon), this);

@@ -65,19 +65,22 @@ public final class RailGunWeapon {
     private final QuakeSounds sounds;
     private final Predicate<Player> railGunOnLeft;
     private final Predicate<Player> canBeKilled;
+    private final Predicate<Player> isSpectator;
 
     /**
      * @param railGunOnLeft 게임 레일건이 화면 왼쪽에 보이는 플레이어인지 (손 설정). 빔이 그쪽에서 나간다.
      * @param canBeKilled 맞히면 처치되는 참가자인지. 리스폰 직후 무적인 참가자는 빔에 맞아도 득점하지 않는다.
      */
     public RailGunWeapon(JavaPlugin plugin, GameTeams gameTeams, ModHitMarker hitMarker, QuakeSounds sounds,
-                         Predicate<Player> railGunOnLeft, Predicate<Player> canBeKilled) {
+                         Predicate<Player> railGunOnLeft, Predicate<Player> canBeKilled,
+                         Predicate<Player> isSpectator) {
         this.plugin = plugin;
         this.gameTeams = gameTeams;
         this.hitMarker = hitMarker;
         this.sounds = sounds;
         this.railGunOnLeft = railGunOnLeft;
         this.canBeKilled = canBeKilled;
+        this.isSpectator = isSpectator;
     }
 
     /** 미니게임용 레일건: 적을 맞히면 득점한다. */
@@ -122,9 +125,9 @@ public final class RailGunWeapon {
                 FluidCollisionMode.NEVER,
                 false,
                 HIT_MARGIN,
-                // 관전 모드(킬캠 중인 사람 포함)는 보이지 않으므로 빔이 그대로 지나간다.
+                // 관전 모드(킬캠 중인 사람 포함)와 숨겨진 채 날아다니는 관전자는 보이지 않으므로 빔이 그대로 지나간다.
                 entity -> entity != shooter && entity instanceof Player player
-                        && player.getGameMode() != GameMode.SPECTATOR
+                        && player.getGameMode() != GameMode.SPECTATOR && !isSpectator.test(player)
         );
 
         // 실제 충돌 지점(블록/플레이어)까지, 아무것도 안 맞으면 최대 사거리까지 빔을 그림
