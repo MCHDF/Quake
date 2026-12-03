@@ -1,0 +1,512 @@
+/*
+ * Quake Javadoc 테마 — Apple 풍 레이아웃 + 리퀴드 글라스.
+ *
+ * javadoc 기본 stylesheet.css 위에 덧씌운다(--add-stylesheet). 기본 스타일의 CSS 변수를 먼저 바꾸고,
+ * 그 위에 유리 재질(반투명 + 배경 흐림 + 가장자리 빛)을 머리글·목차·카드·검색창에 입힌다.
+ * 유리가 비쳐 보이도록 페이지 뒤에 색이 번지는 배경을 깔아 둔다. 시스템 다크 모드를 따른다.
+ */
+
+/* ---------- 1. 색·글꼴 변수 ---------- */
+:root {
+    --body-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo",
+        "Pretendard", "Noto Sans KR", system-ui, "Helvetica Neue", Arial, sans-serif;
+    --block-font-family: var(--body-font-family);
+    --code-font-family: "SF Mono", ui-monospace, Menlo, "JetBrains Mono", Consolas, monospace;
+    --body-font-size: 15px;
+    --block-font-size: 15px;
+    --code-font-size: 13.5px;
+    --nav-font-size: 13.5px;
+    --block-line-height: 1.6;
+
+    /* Apple 시스템 색 */
+    --accent: #0071e3;
+    --accent-soft: rgba(0, 113, 227, 0.12);
+    --label: #1d1d1f;
+    --secondary-label: #6e6e73;
+    --separator: rgba(60, 60, 67, 0.14);
+    --page: #f5f5f7;
+
+    /* 유리 재질 */
+    --glass-tint: rgba(255, 255, 255, 0.58);
+    --glass-tint-strong: rgba(255, 255, 255, 0.72);
+    --glass-edge: rgba(255, 255, 255, 0.75);
+    --glass-shine: rgba(255, 255, 255, 0.9);
+    --glass-shadow: 0 10px 40px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.06);
+    --glass-blur: blur(28px) saturate(185%);
+    --radius-l: 22px;
+    --radius-m: 14px;
+    --radius-s: 10px;
+
+    /* javadoc 기본 변수 덮어쓰기 */
+    --body-text-color: var(--label);
+    --block-text-color: var(--label);
+    --body-background-color: var(--page);
+    --section-background-color: transparent;
+    --detail-background-color: transparent;
+    --code-background-color: rgba(120, 120, 128, 0.12);
+    --mark-background-color: transparent;
+    --detail-block-color: transparent;
+    --navbar-background-color: transparent;
+    --navbar-text-color: var(--label);
+    --subnav-background-color: transparent;
+    --subnav-link-color: var(--secondary-label);
+    --member-heading-background-color: transparent;
+    --selected-background-color: var(--accent);
+    --selected-text-color: #ffffff;
+    --selected-link-color: #ffffff;
+    --table-header-color: transparent;
+    --even-row-color: transparent;
+    --odd-row-color: transparent;
+    --title-color: var(--label);
+    --link-color: var(--accent);
+    --link-color-active: #0077ed;
+    --toc-background-color: transparent;
+    --toc-highlight-color: var(--accent-soft);
+    --toc-hover-color: rgba(120, 120, 128, 0.12);
+    --snippet-background-color: rgba(120, 120, 128, 0.10);
+    --border-color: var(--separator);
+    --search-input-background-color: rgba(120, 120, 128, 0.12);
+    --search-input-text-color: var(--label);
+    --search-input-placeholder-color: var(--secondary-label);
+    --search-tag-highlight-color: rgba(255, 214, 10, 0.45);
+    --button-border-color: var(--separator);
+
+    /* 떠 있는 캡슐형 머리글 크기 */
+    --top-nav-height: 48px;
+    --sub-nav-height: 40px;
+    --nav-gap: 8px;
+    --nav-height: calc(var(--top-nav-height) + var(--sub-nav-height) + var(--nav-gap) * 3);
+    --max-content-width: 1400px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --accent: #2997ff;
+        --accent-soft: rgba(41, 151, 255, 0.18);
+        --label: #f5f5f7;
+        --secondary-label: #a1a1a6;
+        --separator: rgba(255, 255, 255, 0.12);
+        --page: #0b0b0f;
+        --glass-tint: rgba(40, 40, 46, 0.52);
+        --glass-tint-strong: rgba(44, 44, 50, 0.70);
+        --glass-edge: rgba(255, 255, 255, 0.14);
+        --glass-shine: rgba(255, 255, 255, 0.22);
+        --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+        --code-background-color: rgba(120, 120, 128, 0.24);
+        --snippet-background-color: rgba(120, 120, 128, 0.20);
+        --search-input-background-color: rgba(120, 120, 128, 0.24);
+        --toc-hover-color: rgba(120, 120, 128, 0.22);
+        --link-color-active: #64b5ff;
+    }
+}
+
+/* ---------- 2. 페이지 바탕: 유리 뒤로 비치는 번진 색 ---------- */
+html {
+    background: var(--page);
+}
+body {
+    background: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
+}
+body::before {
+    content: "";
+    position: fixed;
+    inset: -20vmax;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(38vmax 38vmax at 12% 18%, rgba(255, 200, 61, 0.38), transparent 70%),
+        radial-gradient(42vmax 42vmax at 88% 12%, rgba(0, 113, 227, 0.28), transparent 70%),
+        radial-gradient(36vmax 36vmax at 78% 88%, rgba(175, 82, 222, 0.24), transparent 70%),
+        radial-gradient(40vmax 40vmax at 18% 92%, rgba(52, 199, 89, 0.20), transparent 70%);
+    filter: blur(20px);
+}
+@media (prefers-color-scheme: dark) {
+    body::before {
+        opacity: 0.7;
+    }
+}
+
+/* ---------- 3. 유리 재질 공통 ---------- */
+.top-nav,
+div.sub-nav,
+.main-grid nav.toc,
+section.class-description,
+.summary section[class$="-summary"],
+.details section[class$="-details"],
+.ui-autocomplete,
+div#result-container div.result-table,
+.help-section {
+    background: var(--glass-tint);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-edge);
+    box-shadow:
+        inset 0 1px 0 var(--glass-shine),          /* 윗가장자리 빛 */
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08),  /* 아랫가장자리 반사 */
+        var(--glass-shadow);
+}
+
+/* ---------- 4. 머리글: 떠 있는 두 개의 캡슐 ---------- */
+@media screen {
+    header {
+        background: transparent;
+        padding: var(--nav-gap) 16px 0;
+    }
+}
+@media screen and (min-width: 801px) {
+    .top-nav {
+        max-width: var(--max-content-width);
+        margin: 0 auto;
+        box-sizing: border-box;
+        border-radius: 999px;
+        padding: 0 8px;
+        font-size: 13.5px;
+        position: relative;
+        overflow: hidden;
+    }
+    /* 리퀴드 글라스 특유의 위쪽 광택 */
+    .top-nav::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 50% 0;
+        border-radius: 999px 999px 0 0;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+        pointer-events: none;
+    }
+    div.sub-nav {
+        max-width: var(--max-content-width);
+        margin: var(--nav-gap) auto 0;
+        box-sizing: border-box;
+        border-radius: 999px;
+        padding: 0 6px 0 16px;
+        background: var(--glass-tint-strong);
+    }
+}
+.top-nav .nav-list a:link,
+.top-nav .nav-list a:visited,
+.top-nav .nav-list a:active {
+    color: var(--label);
+}
+ul.nav-list li,
+.top-nav .nav-list a:link,
+.top-nav .nav-list a:visited {
+    text-transform: none;
+}
+ul.nav-list li {
+    padding: 6px 14px;
+    margin: 0 2px;
+    border-radius: 999px;
+    font-weight: 500;
+    transition: background-color 0.2s ease;
+}
+ul.nav-list li:hover {
+    background: var(--toc-hover-color);
+}
+.top-nav .nav-list a:hover {
+    color: var(--label);
+}
+/* 지금 페이지 = 강조색 알약 */
+.nav-bar-cell1-rev {
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 113, 227, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.about-language {
+    color: var(--label);
+    font-weight: 600;
+}
+ol.sub-nav-list a.current-selection {
+    color: var(--label);
+    font-weight: 600;
+}
+ol.sub-nav-list li:not(:first-child)::before {
+    color: var(--secondary-label);
+}
+
+/* 검색창 = 알약 */
+input[type="text"],
+input#search-input,
+input#page-search-input,
+input.filter-input {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background-color: var(--search-input-background-color);
+    color: var(--search-input-text-color);
+    padding-left: 30px;
+    transition: box-shadow 0.2s ease, background-color 0.2s ease;
+}
+input[type="text"]:focus {
+    outline: none;
+    background-color: var(--glass-tint-strong);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* ---------- 5. 본문 배치 ---------- */
+.main-grid {
+    gap: 20px;
+    padding: 20px 16px 40px;
+    box-sizing: border-box;
+}
+.main-grid main {
+    padding: 0;
+}
+
+/* 목차 = 떠 있는 유리 사이드바 */
+.main-grid nav.toc {
+    top: calc(var(--nav-height) + 12px);
+    max-height: calc(100vh - var(--nav-height) - 32px);
+    border-radius: var(--radius-l);
+    padding: 6px 0;
+}
+/* 목차 머리(Contents + 필터)는 목차 상자 맨 위에 붙는다. */
+.main-grid nav.toc div.toc-header {
+    top: 0;
+    padding: 14px 16px 10px;
+    gap: 8px;
+}
+.main-grid nav.toc > ol.toc-list {
+    max-height: calc(100vh - var(--nav-height) - 130px);
+}
+nav.toc div.toc-header {
+    color: var(--secondary-label);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+nav.toc a {
+    border-radius: var(--radius-s);
+    margin: 1px 8px;
+    color: var(--label);
+}
+nav.toc a:hover {
+    background: var(--toc-hover-color);
+}
+nav.toc a.current-selection {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+/* ---------- 6. 제목 ---------- */
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--body-font-family);
+    color: var(--label);
+    letter-spacing: -0.02em;
+}
+h1.title {
+    font-size: 2.4em;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    margin: 6px 0 10px;
+}
+.sub-title {
+    color: var(--secondary-label);
+    font-size: 13px;
+    font-weight: 500;
+}
+h2,
+body.class-declaration-page .summary h2,
+body.class-declaration-page .details h2,
+body.class-use-page h2,
+body.module-declaration-page .block-list h2 {
+    font-size: 1.5em;
+    font-weight: 700;
+    font-style: normal;
+}
+h3 {
+    font-size: 1.15em;
+    font-weight: 600;
+}
+
+/* ---------- 7. 카드: 설명·요약·상세 ---------- */
+section.class-description,
+.summary section[class$="-summary"],
+.details section[class$="-details"] {
+    border-radius: var(--radius-l);
+    padding: 22px 26px;
+    margin-bottom: 20px;
+}
+section.class-description hr {
+    border: 0;
+    border-top: 1px solid var(--separator);
+}
+body.class-declaration-page .details h3 {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin-top: 8px;
+}
+section[class$="-details"] .detail {
+    padding: 14px 0;
+    border-top: 1px solid var(--separator);
+}
+section[class$="-details"] ul.member-list > li:first-child .detail {
+    border-top: 0;
+}
+body.class-declaration-page section.detail > h3:target {
+    background: var(--accent-soft);
+    border-radius: var(--radius-s);
+}
+
+/* 선언부(시그니처) = 둥근 코드 상자 */
+.member-signature,
+div.member-signature {
+    background: var(--code-background-color);
+    border-radius: var(--radius-m);
+    padding: 12px 16px;
+}
+pre, pre.snippet {
+    border-radius: var(--radius-m);
+    padding: 14px 16px;
+}
+code {
+    font-family: var(--code-font-family);
+}
+.block code, dd code, td code, div.block code {
+    background: var(--code-background-color);
+    padding: 1px 6px;
+    border-radius: 6px;
+}
+a code, .member-signature code, .type-signature code, h3 code, .col-first code,
+.col-second code, .col-constructor-name code, .col-summary-item-name code {
+    background: transparent;
+    padding: 0;
+}
+
+/* ---------- 8. 요약 표 ---------- */
+.summary-table, .details-table {
+    border: 0;
+    border-radius: var(--radius-m);
+    overflow: hidden;
+    background: var(--glass-tint-strong);
+    box-shadow: inset 0 0 0 1px var(--separator);
+}
+.summary-table > div, .details-table > div {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--separator);
+}
+.table-header {
+    color: var(--secondary-label);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.summary-table > div.even-row-color:hover,
+.summary-table > div.odd-row-color:hover {
+    background: var(--accent-soft);
+}
+.caption {
+    padding: 0 0 10px;
+}
+.caption span {
+    font-weight: 600;
+}
+
+/* 표 탭 = iOS 세그먼트 컨트롤 */
+div.table-tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    margin-bottom: 10px;
+    border-radius: 999px;
+    background: rgba(120, 120, 128, 0.14);
+}
+div.table-tabs > button,
+div.table-tabs > button.table-tab {
+    margin: 0;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-weight: 500;
+    background: transparent;
+    color: var(--label);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+div.table-tabs > .active-table-tab {
+    background: var(--glass-tint-strong);
+    color: var(--label);
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), inset 0 1px 0 var(--glass-shine);
+}
+
+/* ---------- 9. 기타 ---------- */
+dl.notes > dt {
+    color: var(--secondary-label);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.inherited-list {
+    border-radius: var(--radius-m);
+    padding: 10px 14px;
+    background: rgba(120, 120, 128, 0.08);
+}
+.deprecation-block, .preview-block, .restricted-block {
+    border-radius: var(--radius-m);
+    border: 0;
+    background: rgba(255, 159, 10, 0.14);
+    padding: 10px 14px;
+}
+
+/* 검색 자동완성 = 유리 팝오버 */
+.ui-autocomplete {
+    border-radius: var(--radius-m);
+    padding: 6px 0;
+    overflow-x: hidden;
+}
+ul.ui-autocomplete {
+    background: var(--glass-tint-strong);
+}
+.ui-autocomplete > li.result-item:nth-child(even),
+.ui-autocomplete > li.result-item:nth-child(odd) {
+    background: transparent;
+}
+.ui-menu .ui-state-active {
+    background: var(--accent);
+    border-radius: var(--radius-s);
+}
+ul.ui-autocomplete li.ui-static-link {
+    background: transparent;
+    border-top: 1px solid var(--separator);
+}
+#result-container div.result-table {
+    border-radius: var(--radius-m);
+    overflow: hidden;
+}
+#result-container div.result-table > a.search-result-link:nth-child(odd),
+#result-container div.result-table > a.search-result-link:nth-child(even) {
+    background: transparent;
+}
+#result-container div.result-table > a.search-result-link.selected {
+    background: var(--accent-soft);
+}
+
+button.copy, button.snippet-copy {
+    border-radius: var(--radius-s);
+}
+footer {
+    color: var(--secondary-label);
+}
+.legal-copy {
+    color: var(--secondary-label);
+}
+
+/* 유리 효과를 지원하지 않는 브라우저는 불투명한 판으로 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root {
+        --glass-tint: rgba(255, 255, 255, 0.94);
+        --glass-tint-strong: rgba(255, 255, 255, 0.97);
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    :root {
+        --glass-tint: var(--page);
+        --glass-tint-strong: var(--page);
+    }
+}
+@media print {
+    body::before { display: none; }
+}
