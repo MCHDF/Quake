@@ -50,6 +50,7 @@ class GameSessionTest {
     private GameWorld worlds;
     private Location lobbySpawn;
     private MockedStatic<RailGunItem> railGun;
+    private MockedStatic<moe.mchdf.quake.item.SpectatorItems> spectatorItems;
     private final List<GameWorldInfo> ready = new ArrayList<>();
 
     @BeforeEach
@@ -60,6 +61,7 @@ class GameSessionTest {
         killCams = mockConstruction(KillCam.class);
         railGun = mockStatic(RailGunItem.class);
         railGun.when(RailGunItem::create).thenReturn(mock(ItemStack.class));
+        spectatorItems = mockStatic(moe.mchdf.quake.item.SpectatorItems.class);
         worlds = mock(GameWorld.class);
         when(worlds.readyWorlds()).thenAnswer(invocation -> List.copyOf(ready));
         ready.add(arena("arena_a", 2, 16));
@@ -85,6 +87,7 @@ class GameSessionTest {
     @AfterEach
     void tearDown() {
         railGun.close();
+        spectatorItems.close();
         teams.close();
         killCams.close();
         bukkit.close();
@@ -547,13 +550,13 @@ class GameSessionTest {
         tickSeconds(4); // 11초 남음: 관전 가능
         Player early = player();
         assertEquals(JoinResult.QUEUED_FOR_NEXT_GAME, game.join(early));
-        verify(early).setGameMode(GameMode.SPECTATOR);
+        verify(early).setAllowFlight(true);
 
         tickSeconds(1); // 10초 남음: 대기열만
         Player late = player();
         assertEquals(JoinResult.QUEUED_WITHOUT_SPECTATING, game.join(late));
         assertTrue(game.isQueued(late));
-        verify(late, never()).setGameMode(GameMode.SPECTATOR);
+        verify(late, never()).setAllowFlight(true);
         verify(gameTeamsOf(), never()).addViewer(late);
         verify(late, never()).showBossBar(any());
         assertEquals(JoinResult.ALREADY_QUEUED, game.join(late));
@@ -583,7 +586,10 @@ class GameSessionTest {
         assertTrue(game.isQueued(next));
         assertFalse(game.contains(next));
         // 게임 중에 참여한 사람은 다음 판을 기다리며 관전한다. 보스바도 본다.
-        verify(next).setGameMode(GameMode.SPECTATOR);
+        // 어드벤처 모드로 날아다니며 관전 아이템을 받는다.
+        verify(next).setAllowFlight(true);
+        verify(next).setFlying(true);
+        spectatorItems.verify(() -> moe.mchdf.quake.item.SpectatorItems.give(next));
         verify(gameTeamsOf()).addViewer(next);
         verify(next).showBossBar(any());
         var bar = ArgumentCaptor.forClass(BossBar.class);
