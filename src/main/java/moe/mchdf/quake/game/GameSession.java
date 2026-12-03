@@ -340,6 +340,10 @@ public final class GameSession {
         }
         spectators.startRound(Bukkit.getWorld(currentWorld.name()), playing, this::spectatorSpawn,
                 gameTeams::getTeamOf);
+        // Capture the duration so configuration changes apply only to the next game.
+        int duration = settings.durationSeconds();
+        // 관전 가능 여부를 남은 시간으로 판단하므로, 정원 초과 인원을 관전시키기 전에 이번 판 시간으로 맞춘다.
+        gameRemaining = duration;
         // 정원을 넘어 다음 판을 기다리는 사람도 이번 판을 관전한다.
         overflow.forEach(this::startSpectating);
         for (UUID playerId : participants) {
@@ -364,8 +368,6 @@ public final class GameSession {
                 player.setWalkSpeed(Math.max(-1.0F, Math.min(1.0F, walkSpeed * WALK_SPEED_MULTIPLIER)));
             }
         }
-        // Capture the duration so configuration changes apply only to the next game.
-        int duration = settings.durationSeconds();
         Runnable updateScoreDisplay = () -> publish(new GameEvent.Running(gameRemaining, duration,
                 gameTeams.getTeamScore("RED"), gameTeams.getTeamScore("BLUE"), targetScore));
         gameTeams.setPointScoredListener(event -> {

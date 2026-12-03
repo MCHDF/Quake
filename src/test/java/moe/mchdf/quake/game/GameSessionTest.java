@@ -242,6 +242,23 @@ class GameSessionTest {
     }
 
     @Test
+    void overflowPlayersSpectateTheFirstGame() {
+        ready.set(0, arena("arena_a", 2, 2));
+        game.setGameDurationSeconds(60);
+        Player first = player();
+        Player second = player();
+        Player third = player();
+        game.join(first);
+        game.join(second);
+        game.join(third);
+        tickSeconds(30);
+        // 판이 막 시작해 시간이 충분하므로 정원 초과 인원은 관전한다(남은 시간이 0으로 남아 있으면 안 된다).
+        assertTrue(game.isQueued(third));
+        verify(third).setAllowFlight(true);
+        verify(gameTeamsOf()).addViewer(third);
+    }
+
+    @Test
     void leavingWhileWaitingDoesNotResetThirtySecondDeadline() {
         ready.set(0, arena("arena_a", 4, 16));
         ready.add(arena("arena_b", 4, 16));
