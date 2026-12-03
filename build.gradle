@@ -50,3 +50,12 @@ tasks.named('processResources') {
         expand(props)
     }
 }
+
+tasks.named('javadoc', Javadoc) {
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.docEncoding = 'UTF-8'
+    // Apple 풍 + 리퀴드 글라스 테마를 기본 스타일 위에 덧씌운다.
+    options.addStringOption('-add-stylesheet', file('src/main/javadoc/liquid-glass.css').path)
+    inputs.file('src/main/javadoc/liquid-glass.css')
+}
