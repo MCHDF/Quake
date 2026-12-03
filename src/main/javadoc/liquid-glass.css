@@ -156,7 +156,8 @@ div#result-container div.result-table,
         padding: var(--nav-gap) 16px 0;
     }
 }
-@media screen and (min-width: 801px) {
+/* 기본 javadoc은 1000px 이하에서 메뉴·목차를 머리글 아래로 펼치므로, 캡슐 모양은 그보다 넓을 때만 쓴다. */
+@media screen and (min-width: 1001px) {
     .top-nav {
         max-width: var(--max-content-width);
         margin: 0 auto;
@@ -494,11 +495,34 @@ footer {
     color: var(--secondary-label);
 }
 
-/* 유리 효과를 지원하지 않는 브라우저는 불투명한 판으로 */
+/* 좁은 화면에서 펼친 메뉴·목차는 본문 위에 겹치므로 불투명한 판을 깐다. */
+@media screen and (max-width: 1000px) {
+    :root {
+        --navbar-background-color: var(--page);
+        --toc-background-color: var(--page);
+    }
+    .top-nav ul.nav-list,
+    .top-nav nav.toc,
+    .top-nav nav.toc div.toc-header {
+        background: var(--page);
+    }
+}
+
+/* 검색 결과 설명 글자는 기본 CSS의 고정 회색 대신 모드에 맞는 보조 글자색 */
+.ui-autocomplete .search-result-desc,
+#result-container div.result-table > a.search-result-link .search-result-desc {
+    color: var(--secondary-label);
+}
+.ui-menu .ui-state-active .search-result-label,
+.ui-menu .ui-state-active .search-result-desc {
+    color: #ffffff;
+}
+
+/* 유리 효과를 지원하지 않는 브라우저는 모드에 맞는 불투명한 판으로 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     :root {
-        --glass-tint: rgba(255, 255, 255, 0.94);
-        --glass-tint-strong: rgba(255, 255, 255, 0.97);
+        --glass-tint: var(--page);
+        --glass-tint-strong: var(--page);
     }
 }
 @media (prefers-reduced-transparency: reduce) {
