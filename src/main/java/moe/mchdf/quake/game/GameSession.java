@@ -33,6 +33,8 @@ public final class GameSession {
     private GameWorldInfo currentWorld;
     private final WorldRotation worldRotation = new WorldRotation();
     private int waitingRemaining;
+    /** 게임 종료까지 이 시간(초) 이하로 남으면 새로 관전을 시작하지 않는다. */
+    static final int SPECTATE_CUTOFF_SECONDS = 10;
     private int gameRemaining;
     private final Map<UUID, Location> returnLocations = new HashMap<>();
     private final Map<UUID, Float> previousWalkSpeeds = new HashMap<>();
@@ -143,7 +145,11 @@ public final class GameSession {
             if (!nextGameQueue.add(player.getUniqueId())) {
                 return JoinResult.ALREADY_QUEUED;
             }
-            // 다음 판을 기다리는 동안 진행 중인 판을 관전한다.
+            // 다음 판을 기다리는 동안 진행 중인 판을 관전한다. 끝나기 직전에는 관전 진입과 로비 복귀가
+            // 겹치지 않도록 대기열에만 넣는다.
+            if (!canStartSpectating()) {
+                return JoinResult.QUEUED_WITHOUT_SPECTATING;
+            }
             startSpectating(player);
             return JoinResult.QUEUED_FOR_NEXT_GAME;
         }
@@ -492,7 +498,15 @@ public final class GameSession {
         worldRotation.clear();
     }
 
+    /** 타이머 기준으로 게임이 {@value #SPECTATE_CUTOFF_SECONDS}초 넘게 남았을 때만 새로 관전을 시작할 수 있다. */
+    private boolean canStartSpectating() {
+        return gameRemaining > SPECTATE_CUTOFF_SECONDS;
+    }
+
     private void startSpectating(Player player) {
+        if (!canStartSpectating()) {
+            return;
+        }
         if (spectators.add(player)) {
             gameTeams.addViewer(player);
             publish(new GameEvent.PlayerShown(player));

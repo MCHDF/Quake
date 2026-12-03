@@ -17,6 +17,8 @@ public final class GameMessages {
             case ALREADY_IN_GAME -> Component.text("이미 현재 게임에 참여 중입니다.", NamedTextColor.YELLOW);
             case QUEUED_FOR_NEXT_GAME -> Component.text(
                     "다음 게임 대기열에 등록했습니다. 현재 게임 종료 후 자동으로 참여합니다.", NamedTextColor.GREEN);
+            case QUEUED_WITHOUT_SPECTATING -> Component.text(
+                    "다음 게임 대기열에 등록했습니다. 곧 현재 게임이 끝나 관전 없이 기다립니다.", NamedTextColor.GREEN);
             case ALREADY_QUEUED -> Component.text("이미 다음 게임 대기열에 등록되어 있습니다.", NamedTextColor.GREEN);
             case JOINED -> Component.text("미니게임 참여 대기 명단에 등록했습니다.", NamedTextColor.GREEN, TextDecoration.BOLD);
             case ALREADY_WAITING -> Component.text("이미 참여 대기 중입니다.", NamedTextColor.GREEN, TextDecoration.BOLD);

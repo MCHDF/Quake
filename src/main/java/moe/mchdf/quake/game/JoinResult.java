@@ -8,6 +8,8 @@ public enum JoinResult {
     ALREADY_IN_GAME,
     /** 게임 진행 중이라 다음 게임 대기열에 등록함 */
     QUEUED_FOR_NEXT_GAME,
+    /** 게임이 곧 끝나 관전 없이 다음 게임 대기열에만 등록함 */
+    QUEUED_WITHOUT_SPECTATING,
     /** 이미 다음 게임 대기열에 있음 */
     ALREADY_QUEUED,
     /** 참여 대기 명단에 등록함 */
