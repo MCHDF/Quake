@@ -50,6 +50,7 @@ class GameSessionTest {
     private GameWorld worlds;
     private Location lobbySpawn;
     private MockedStatic<RailGunItem> railGun;
+    private MockedStatic<moe.mchdf.quake.item.SpectatorItems> spectatorItems;
     private final List<GameWorldInfo> ready = new ArrayList<>();
 
     @BeforeEach
@@ -60,6 +61,7 @@ class GameSessionTest {
         killCams = mockConstruction(KillCam.class);
         railGun = mockStatic(RailGunItem.class);
         railGun.when(RailGunItem::create).thenReturn(mock(ItemStack.class));
+        spectatorItems = mockStatic(moe.mchdf.quake.item.SpectatorItems.class);
         worlds = mock(GameWorld.class);
         when(worlds.readyWorlds()).thenAnswer(invocation -> List.copyOf(ready));
         ready.add(arena("arena_a", 2, 16));
@@ -85,6 +87,7 @@ class GameSessionTest {
     @AfterEach
     void tearDown() {
         railGun.close();
+        spectatorItems.close();
         teams.close();
         killCams.close();
         bukkit.close();
@@ -239,6 +242,23 @@ class GameSessionTest {
     }
 
     @Test
+    void overflowPlayersSpectateTheFirstGame() {
+        ready.set(0, arena("arena_a", 2, 2));
+        game.setGameDurationSeconds(60);
+        Player first = player();
+        Player second = player();
+        Player third = player();
+        game.join(first);
+        game.join(second);
+        game.join(third);
+        tickSeconds(30);
+        // 판이 막 시작해 시간이 충분하므로 정원 초과 인원은 관전한다(남은 시간이 0으로 남아 있으면 안 된다).
+        assertTrue(game.isQueued(third));
+        verify(third).setAllowFlight(true);
+        verify(gameTeamsOf()).addViewer(third);
+    }
+
+    @Test
     void leavingWhileWaitingDoesNotResetThirtySecondDeadline() {
         ready.set(0, arena("arena_a", 4, 16));
         ready.add(arena("arena_b", 4, 16));
@@ -320,6 +340,10 @@ class GameSessionTest {
         when(player.teleport(any(Location.class))).thenReturn(true);
         online.put(id, player);
         return player;
+    }
+
+    private GameTeams gameTeamsOf() {
+        return teams.constructed().getFirst();
     }
 
     private void verifyLobbyArrival(Player player) {
@@ -535,8 +559,35 @@ class GameSessionTest {
     }
 
     @Test
+    void lateJoinInLastTenSecondsQueuesWithoutSpectating() {
+        game.setGameDurationSeconds(15);
+        Player first = player();
+        Player second = player();
+        start(first, second);
+        tickSeconds(4); // 11초 남음: 관전 가능
+        Player early = player();
+        assertEquals(JoinResult.QUEUED_FOR_NEXT_GAME, game.join(early));
+        verify(early).setAllowFlight(true);
+
+        tickSeconds(1); // 10초 남음: 대기열만
+        Player late = player();
+        assertEquals(JoinResult.QUEUED_WITHOUT_SPECTATING, game.join(late));
+        assertTrue(game.isQueued(late));
+        verify(late, never()).setAllowFlight(true);
+        verify(gameTeamsOf(), never()).addViewer(late);
+        verify(late, never()).showBossBar(any());
+        assertEquals(JoinResult.ALREADY_QUEUED, game.join(late));
+
+        tickSeconds(10);
+        // 관전하지 않던 대기자도 다음 판 참가자로 올라간다.
+        assertTrue(game.contains(late));
+        assertFalse(game.isQueued(late));
+        assertEquals(GameState.COUNTDOWN, game.getState());
+    }
+
+    @Test
     void normalEndPromotesQueueAndReturningPlayersAndStartsExactlyOneCountdown() {
-        game.setGameDurationSeconds(3);
+        game.setGameDurationSeconds(13);
         Player first = player();
         Player second = player();
         start(first, second);
@@ -551,7 +602,13 @@ class GameSessionTest {
         game.join(other);
         assertTrue(game.isQueued(next));
         assertFalse(game.contains(next));
-        verify(next, never()).showBossBar(any());
+        // 게임 중에 참여한 사람은 다음 판을 기다리며 관전한다. 보스바도 본다.
+        // 어드벤처 모드로 날아다니며 관전 아이템을 받는다.
+        verify(next).setAllowFlight(true);
+        verify(next).setFlying(true);
+        spectatorItems.verify(() -> moe.mchdf.quake.item.SpectatorItems.give(next));
+        verify(gameTeamsOf()).addViewer(next);
+        verify(next).showBossBar(any());
         var bar = ArgumentCaptor.forClass(BossBar.class);
         verify(first).showBossBar(bar.capture());
         @SuppressWarnings("unchecked")
@@ -565,9 +622,9 @@ class GameSessionTest {
         KillCam killCam = killCams.constructed().getFirst();
         verify(killCam).start(second, first);
         var plainText = PlainTextComponentSerializer.plainText();
-        assertEquals("RED 3  |  BLUE 2  |  목표 5점  |  00:03",
+        assertEquals("RED 3  |  BLUE 2  |  목표 5점  |  00:13",
                 plainText.serialize(bar.getValue().name()));
-        tickSeconds(3);
+        tickSeconds(13);
         var result = ArgumentCaptor.forClass(Title.class);
         verify(first).showTitle(result.capture());
         assertEquals("승리", plainText.serialize(result.getValue().title()));
@@ -578,13 +635,16 @@ class GameSessionTest {
         verifyLobbyArrival(second);
         // 게임이 끝나면 킬캠 중인 사람이 로비로 가기 전에 관전 모드에서 풀려야 한다.
         verify(killCam).cancelAll();
-        verify(next, never()).teleport(lobbySpawn);
+        // 관전하던 대기자도 참가자와 똑같이 로비로 돌아간다.
+        verify(next).teleport(lobbySpawn);
         assertTrue(game.contains(next));
         assertTrue(game.contains(other));
         assertFalse(game.isQueued(next));
         assertEquals(GameState.COUNTDOWN, game.getState());
         assertEquals(1, tasks.stream().filter(task -> !task.cancelled).count());
-        verify(next).showBossBar(any());
+        // 관전자도 결과 타이틀을 받고, 다음 판 참가자로 다시 보스바를 본다.
+        verify(next).showTitle(any(Title.class));
+        verify(next, times(2)).showBossBar(any());
         tickSeconds(30);
         assertTrue(game.isRunning());
         verify(lobbyItems).remove(next);

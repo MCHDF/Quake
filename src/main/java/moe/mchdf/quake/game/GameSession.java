@@ -25,12 +25,16 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class GameSession {
     private static final int ROTATION_WAIT_SECONDS = 30;
     private static final float WALK_SPEED_MULTIPLIER = 2.0F;
+    private static final double SPECTATOR_HEIGHT = 8.0D;
+    private static final float SPECTATOR_PITCH = 45.0F;
     private final LobbyItems lobbyItems;
     private final GameWorld worlds;
     private final LobbyArrival lobbyArrival;
     private GameWorldInfo currentWorld;
     private final WorldRotation worldRotation = new WorldRotation();
     private int waitingRemaining;
+    /** 게임 종료까지 이 시간(초) 이하로 남으면 새로 관전을 시작하지 않는다. */
+    static final int SPECTATE_CUTOFF_SECONDS = 10;
     private int gameRemaining;
     private final Map<UUID, Location> returnLocations = new HashMap<>();
     private final Map<UUID, Float> previousWalkSpeeds = new HashMap<>();
@@ -41,6 +45,7 @@ public final class GameSession {
     private final List<GameListener> listeners = new ArrayList<>();
     private final DoubleJump doubleJump = new DoubleJump();
     private final KillCam killCam;
+    private final Spectators spectators;
     private final GameTimer timer;
     private final GameSettings settings;
     private GameState state = GameState.WAITING;
@@ -54,6 +59,7 @@ public final class GameSession {
                        PlayerBoards boards) {
         this.lobbyArrival = lobbyArrival;
         gameTeams = new GameTeams(boards);
+        spectators = new Spectators(plugin);
         this.worlds = worlds;
         this.lobbyItems = lobbyItems;
         timer = new GameTimer(plugin);
@@ -137,9 +143,16 @@ public final class GameSession {
             if (contains(player)) {
                 return JoinResult.ALREADY_IN_GAME;
             }
-            return nextGameQueue.add(player.getUniqueId())
-                    ? JoinResult.QUEUED_FOR_NEXT_GAME
-                    : JoinResult.ALREADY_QUEUED;
+            if (!nextGameQueue.add(player.getUniqueId())) {
+                return JoinResult.ALREADY_QUEUED;
+            }
+            // 다음 판을 기다리는 동안 진행 중인 판을 관전한다. 끝나기 직전에는 관전 진입과 로비 복귀가
+            // 겹치지 않도록 대기열에만 넣는다.
+            if (!canStartSpectating()) {
+                return JoinResult.QUEUED_WITHOUT_SPECTATING;
+            }
+            startSpectating(player);
+            return JoinResult.QUEUED_FOR_NEXT_GAME;
         }
         if (!participants.add(player.getUniqueId())) {
             return JoinResult.ALREADY_WAITING;
@@ -240,6 +253,7 @@ public final class GameSession {
     // Also used for actual disconnections, which must still remove the participant.
     public boolean leave(Player player) {
         if (nextGameQueue.remove(player.getUniqueId())) {
+            stopSpectating(player);
             return true;
         }
         if (!participants.remove(player.getUniqueId())) {
@@ -250,6 +264,7 @@ public final class GameSession {
         restoreWalkSpeed(player);
         publish(new GameEvent.PlayerHidden(player));
         if (state == GameState.RUNNING) {
+            spectators.removePlaying(player);
             gameTeams.remove(player);
             if (participants.size() <= 1 || gameTeams.hasEmptyTeam()) {
                 finishGame(true);
@@ -299,6 +314,7 @@ public final class GameSession {
             }
         }
         // Preserve application order; overflow waits for the next game.
+        List<Player> overflow = new ArrayList<>();
         int admitted = 0;
         var applicants = participants.iterator();
         while (applicants.hasNext()) {
@@ -310,10 +326,26 @@ public final class GameSession {
                 if (player != null) {
                     publish(new GameEvent.PlayerHidden(player));
                     publish(new GameEvent.NotAdmitted(player));
+                    overflow.add(player);
                 }
             }
         }
         state = GameState.RUNNING;
+        List<Player> playing = new ArrayList<>();
+        for (UUID playerId : participants) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player != null) {
+                playing.add(player);
+            }
+        }
+        spectators.startRound(Bukkit.getWorld(currentWorld.name()), playing, this::spectatorSpawn,
+                gameTeams::getTeamOf);
+        // Capture the duration so configuration changes apply only to the next game.
+        int duration = settings.durationSeconds();
+        // 관전 가능 여부를 남은 시간으로 판단하므로, 정원 초과 인원을 관전시키기 전에 이번 판 시간으로 맞춘다.
+        gameRemaining = duration;
+        // 정원을 넘어 다음 판을 기다리는 사람도 이번 판을 관전한다.
+        overflow.forEach(this::startSpectating);
         for (UUID playerId : participants) {
             Player player = Bukkit.getPlayer(playerId);
             String team = gameTeams.getTeamOf(player);
@@ -336,8 +368,6 @@ public final class GameSession {
                 player.setWalkSpeed(Math.max(-1.0F, Math.min(1.0F, walkSpeed * WALK_SPEED_MULTIPLIER)));
             }
         }
-        // Capture the duration so configuration changes apply only to the next game.
-        int duration = settings.durationSeconds();
         Runnable updateScoreDisplay = () -> publish(new GameEvent.Running(gameRemaining, duration,
                 gameTeams.getTeamScore("RED"), gameTeams.getTeamScore("BLUE"), targetScore));
         gameTeams.setPointScoredListener(event -> {
@@ -357,6 +387,7 @@ public final class GameSession {
         });
         timer.start(duration, remaining -> {
             gameRemaining = remaining;
+            spectators.keepInside();
             updateScoreDisplay.run();
             gameTeams.updateTabListFooter();
         },
@@ -377,6 +408,17 @@ public final class GameSession {
         int blueScore = gameTeams.getTeamScore("BLUE");
         PlayerStats redMvp = cancelled ? null : gameTeams.mvp("RED");
         PlayerStats blueMvp = cancelled ? null : gameTeams.mvp("BLUE");
+        // 관전자도 참가자와 똑같이 로비로 보내고 결과를 띄운다. 다음 판 대기열에는 그대로 남는다.
+        for (UUID spectatorId : spectators.list()) {
+            spectators.remove(spectatorId);
+            Player spectator = Bukkit.getPlayer(spectatorId);
+            if (spectator != null) {
+                publish(new GameEvent.PlayerHidden(spectator));
+                lobbyArrival.resetAndSend(spectator);
+                publish(new GameEvent.GameFinished(spectator, null, redScore, blueScore, cancelled, redMvp, blueMvp));
+            }
+        }
+        spectators.endRound();
         for (UUID playerId : participants) {
             Player player = Bukkit.getPlayer(playerId);
             if (player != null) {
@@ -431,6 +473,15 @@ public final class GameSession {
     public void shutdown() {
         timer.cancel();
         killCam.cancelAll();
+        for (UUID spectatorId : spectators.list()) {
+            spectators.remove(spectatorId);
+            Player spectator = Bukkit.getPlayer(spectatorId);
+            if (spectator != null) {
+                publish(new GameEvent.PlayerHidden(spectator));
+                lobbyArrival.resetAndSend(spectator);
+            }
+        }
+        spectators.endRound();
         state = GameState.WAITING;
         gameTeams.clear();
         for (UUID playerId : participants) {
@@ -449,6 +500,44 @@ public final class GameSession {
         participants.clear();
         nextGameQueue.clear();
         worldRotation.clear();
+    }
+
+    /** 타이머 기준으로 게임이 {@value #SPECTATE_CUTOFF_SECONDS}초 넘게 남았을 때만 새로 관전을 시작할 수 있다. */
+    private boolean canStartSpectating() {
+        return gameRemaining > SPECTATE_CUTOFF_SECONDS;
+    }
+
+    private void startSpectating(Player player) {
+        if (!canStartSpectating()) {
+            return;
+        }
+        if (spectators.add(player)) {
+            gameTeams.addViewer(player);
+            publish(new GameEvent.PlayerShown(player));
+        }
+    }
+
+    private void stopSpectating(Player player) {
+        if (spectators.remove(player)) {
+            gameTeams.removeViewer(player);
+            publish(new GameEvent.PlayerHidden(player));
+            lobbyArrival.resetAndSend(player);
+        }
+    }
+
+    /** 관전을 시작하는 자리: 두 팀 스폰 사이 가운데, 조금 위에서 아래를 내려다본다. */
+    private Location spectatorSpawn() {
+        Location red = worlds.teamSpawn(currentWorld.name(), "RED");
+        Location blue = worlds.teamSpawn(currentWorld.name(), "BLUE");
+        Location middle = red.clone().add(blue).multiply(0.5D);
+        middle.setY(Math.max(red.getY(), blue.getY()) + SPECTATOR_HEIGHT);
+        middle.setDirection(blue.toVector().subtract(red.toVector()).setY(0));
+        middle.setPitch(SPECTATOR_PITCH);
+        return middle;
+    }
+
+    public Spectators getSpectators() {
+        return spectators;
     }
 
     /** 킬캠이 끝난 참가자를 팀 스폰으로 보내고 더블 점프를 다시 켠다(관전 모드를 거치며 비행 허용이 풀린다). */

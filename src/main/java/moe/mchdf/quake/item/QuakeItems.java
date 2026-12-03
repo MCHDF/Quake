@@ -22,6 +22,8 @@ public final class QuakeItems {
     public static final String MENU_BOOK = "menu_book";
     public static final String SETTINGS = "settings";
     public static final String HAND_PLACEHOLDER = "hand_placeholder";
+    public static final String SPECTATE_TARGET = "spectate_target";
+    public static final String SPECTATE_LEAVE = "spectate_leave";
 
     // item_id 도입 전에 지급된 아이템을 알아보기 위한 예전 표시
     private static final NamespacedKey LEGACY_TEST_RAILGUN = new NamespacedKey("quake", "test_railgun");
