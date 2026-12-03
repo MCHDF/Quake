@@ -539,8 +539,35 @@ class GameSessionTest {
     }
 
     @Test
+    void lateJoinInLastTenSecondsQueuesWithoutSpectating() {
+        game.setGameDurationSeconds(15);
+        Player first = player();
+        Player second = player();
+        start(first, second);
+        tickSeconds(4); // 11초 남음: 관전 가능
+        Player early = player();
+        assertEquals(JoinResult.QUEUED_FOR_NEXT_GAME, game.join(early));
+        verify(early).setGameMode(GameMode.SPECTATOR);
+
+        tickSeconds(1); // 10초 남음: 대기열만
+        Player late = player();
+        assertEquals(JoinResult.QUEUED_WITHOUT_SPECTATING, game.join(late));
+        assertTrue(game.isQueued(late));
+        verify(late, never()).setGameMode(GameMode.SPECTATOR);
+        verify(gameTeamsOf(), never()).addViewer(late);
+        verify(late, never()).showBossBar(any());
+        assertEquals(JoinResult.ALREADY_QUEUED, game.join(late));
+
+        tickSeconds(10);
+        // 관전하지 않던 대기자도 다음 판 참가자로 올라간다.
+        assertTrue(game.contains(late));
+        assertFalse(game.isQueued(late));
+        assertEquals(GameState.COUNTDOWN, game.getState());
+    }
+
+    @Test
     void normalEndPromotesQueueAndReturningPlayersAndStartsExactlyOneCountdown() {
-        game.setGameDurationSeconds(3);
+        game.setGameDurationSeconds(13);
         Player first = player();
         Player second = player();
         start(first, second);
@@ -572,9 +599,9 @@ class GameSessionTest {
         KillCam killCam = killCams.constructed().getFirst();
         verify(killCam).start(second, first);
         var plainText = PlainTextComponentSerializer.plainText();
-        assertEquals("RED 3  |  BLUE 2  |  목표 5점  |  00:03",
+        assertEquals("RED 3  |  BLUE 2  |  목표 5점  |  00:13",
                 plainText.serialize(bar.getValue().name()));
-        tickSeconds(3);
+        tickSeconds(13);
         var result = ArgumentCaptor.forClass(Title.class);
         verify(first).showTitle(result.capture());
         assertEquals("승리", plainText.serialize(result.getValue().title()));
