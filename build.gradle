@@ -50,3 +50,9 @@ tasks.named('processResources') {
         expand(props)
     }
 }
+
+tasks.named('javadoc', Javadoc) {
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.docEncoding = 'UTF-8'
+}
